@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <!-- Roost's mark, logo B (web/src/components/brand/RoostMark.tsx): the browser tab can't read the
+       app's tokens, so the colours are the --brand-* token values (version 2: light screen, dark
+       capsule eyes, amber stand). -->
+  <rect x="10" y="16" width="76" height="56" rx="14" fill="#e7e9f2"/>
+  <rect x="30.5" y="32" width="11" height="24" rx="5.5" fill="#12141c"/>
+  <rect x="54.5" y="32" width="11" height="24" rx="5.5" fill="#12141c"/>
+  <rect x="38" y="76" width="20" height="5" rx="2.5" fill="#f0a24a"/>
+</svg>

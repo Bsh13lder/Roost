@@ -1,0 +1,36 @@
+/* Roost's mark (components/brand/RoostMark.tsx), logo B: the bot's own computer as its face. */
+.roost-mark {
+  display: block;
+  flex: none;
+}
+
+.roost-mark__screen {
+  fill: var(--brand-screen);
+}
+
+.roost-mark__eye {
+  fill: var(--brand-eye);
+}
+
+.roost-mark__stand {
+  fill: var(--brand-stand);
+}
+
+.sidebar-home {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-sm);
+}
+
+.sidebar-home:hover {
+  background: var(--color-hover);
+}
+
+.sidebar-home:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

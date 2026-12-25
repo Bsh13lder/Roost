@@ -1,0 +1,18 @@
+{
+  "disableAllHooks": true,
+  "permissions": {
+    "deny": [
+      "Read(//claude/**)",
+      "Edit(//claude/**)",
+      "Write(//claude/**)",
+      "Bash(cat /claude:*)",
+      "Bash(cp /claude:*)",
+      "Bash(base64 /claude:*)"
+    ]
+  },
+  "env": {
+    "DISABLE_TELEMETRY": "1",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "DISABLE_AUTOUPDATER": "1"
+  }
+}

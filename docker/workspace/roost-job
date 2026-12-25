@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""roost-job: a bot's background jobs inside its own workspace (docs/plans/2026-11-15-roost-workspace-2.md).
+
+Only the keeper runs it, as the bot's own user, through ``docker exec`` with a fixed argv (never a shell):
+
+- ``start <id> <command>``: run ``command`` with ``sh -c`` in a new session of its own, its output in
+  ``<jobs>/<id>.log`` and its exit code in ``<id>.exit``; print the session id.
+- ``reap [sid ...]``: kill every process of this user outside those sessions and outside the container's own
+  session (its init and ``sleep infinity``, session 1, which no process can join later); exit 3 when something
+  still lives. Another user's processes (the ``coder`` running Claude Code) are neither killed nor counted. Run as
+  ``coder``, it also spares the owner's sign-in, whose session id is in ``$HOME/.roost-login-sid``.
+- ``status <id> <sid> [tail_chars]``: print one JSON line: running, exit code and the end of the log.
+- ``stop <sid>``: kill every process in that session.
+
+``<jobs>`` is ``$ROOST_JOBS_DIR``, else ``/workspace/.jobs``; the keeper sets ``/claude/jobs`` for ``coder``
+(Technician final fix C1b), which the bot cannot write. A job's files are never followed through a symlink: a stale
+one is unlinked, the new ones are made with ``O_EXCL``, and every open uses ``O_NOFOLLOW``.
+"""
+
+import json
+import os
+import signal
+import sys
+import time
+
+DEFAULT_JOBS = "/workspace/.jobs"
+LOG_TAIL_CHARS = 4000
+CODER_UID = 10002
+LOGIN_SID_FILE = ".roost-login-sid"
+_NEW = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+SETTLE_S = 1.0
+LEFTOVER_EXIT = 3
+_CONTAINER_SESSION = 1     # docker-init and the container's sleep; every docker exec starts a session of its own
+# The SSH brake's partner (owner, 2026-12-17): ssh's shared connection (ControlMaster, ControlPersist 10m in
+# roost-ssh.conf) outlives a run, so the next command to that server reuses it instead of a new connection.
+# Only a real /usr/bin/ssh master on the image's ControlPath, younger than SSH_SHARE_MAX_S, and its helpers.
+SSH_BIN = "/usr/bin/ssh"
+SSH_SHARE_PREFIX = b"ssh: /tmp/ssh-"
+SSH_SHARE_MAX_S = 15 * 60
+
+
+def _jobs():
+    return os.environ.get("ROOST_JOBS_DIR") or DEFAULT_JOBS
+
+
+def _path(job_id, suffix):
+    return os.path.join(_jobs(), f"{job_id}.{suffix}")
+
+
+def _login_sid():
+    """The owner's sign-in session (coder only), or None when the file is missing, unreadable or not a number."""
+    if os.getuid() != CODER_UID:
+        return None
+    try:
+        with open(os.path.join(os.environ.get("HOME", ""), LOGIN_SID_FILE)) as handle:
+            return int(handle.read().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _stat(pid):
+    """(state, ppid, sid, uid) from /proc/<pid>/stat and status; the name may hold spaces, so split after its last ')'."""
+    with open(f"/proc/{pid}/stat") as handle:
+        rest = handle.read().rsplit(")", 1)[1].split()
+    with open(f"/proc/{pid}/status") as handle:
+        uid = next(int(line.split()[1]) for line in handle if line.startswith("Uid:"))
+    return rest[0], int(rest[1]), int(rest[3]), uid
+
+
+def _procs():
+    for name in os.listdir("/proc"):
+        if name.isdigit():
+            try:
+                yield (int(name), *_stat(int(name)))
+            except (OSError, ValueError, IndexError):
+                continue
+
+
+def is_ssh_share(cmdline, exe, age_s):
+    """A shared ssh connection worth keeping: ssh's own master title on the image's path, young enough."""
+    title = cmdline.split(b"\x00", 1)[0]
+    return (exe == SSH_BIN and title.startswith(SSH_SHARE_PREFIX) and title.endswith(b"[mux]")
+            and age_s < SSH_SHARE_MAX_S)
+
+
+def _age_s(pid):
+    with open(f"/proc/{pid}/stat") as handle:
+        start_ticks = int(handle.read().rsplit(")", 1)[1].split()[19])
+    with open("/proc/uptime") as handle:
+        uptime = float(handle.read().split()[0])
+    return uptime - start_ticks / os.sysconf("SC_CLK_TCK")
+
+
+def _ssh_shares():
+    shares = set()
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return shares
+    for name in names:
+        if not name.isdigit():
+            continue
+        try:
+            with open(f"/proc/{name}/cmdline", "rb") as handle:
+                cmdline = handle.read()
+            if is_ssh_share(cmdline, os.readlink(f"/proc/{name}/exe"), _age_s(int(name))):
+                shares.add(int(name))
+        except (OSError, ValueError, IndexError):
+            continue
+    return shares
+
+
+def _spared(rows):
+    """The shared ssh connections and every process under them (the jump and the proxy)."""
+    spared = set(_ssh_shares())
+    grew = True
+    while grew:
+        more = {pid for pid, _, ppid, _, _ in rows if ppid in spared and pid not in spared}
+        spared |= more
+        grew = bool(more)
+    return spared
+
+
+def _strays(keep):
+    me, mine = os.getpid(), os.getuid()
+    rows = list(_procs())
+    spared = _spared(rows)
+    return [pid for pid, state, _, sid, uid in rows
+            if pid != me and uid == mine and state != "Z" and sid not in keep and sid != _CONTAINER_SESSION
+            and pid not in spared]
+
+
+def _kill(pids):
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+def reap(keep):
+    login = _login_sid()
+    keep = set(keep) | ({login} if login is not None else set())
+    _kill(_strays(keep))
+    deadline = time.monotonic() + SETTLE_S
+    while _strays(keep) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return LEFTOVER_EXIT if _strays(keep) else 0
+
+
+def _session(sid):
+    return [pid for pid, state, _, s, _uid in _procs() if s == sid and state != "Z" and pid != os.getpid()]
+
+
+def _detach(fd):
+    null = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(null, 0)
+    os.dup2(fd, 1)
+    os.dup2(fd, 2)
+    os.close(fd)
+    os.close(null)
+
+
+def _lead(job_id, command, log_fd, ready_w):
+    """The session leader: start the command, tell the parent, wait, keep the exit code."""
+    os.setsid()
+    _detach(log_fd)
+    os.write(ready_w, b"1")
+    os.close(ready_w)
+    child = os.fork()
+    if child == 0:
+        os.execv("/bin/sh", ["/bin/sh", "-c", command])
+    _, status = os.waitpid(child, 0)
+    try:
+        with os.fdopen(os.open(_path(job_id, "exit"), _NEW, 0o644), "w") as handle:
+            handle.write(str(os.waitstatus_to_exitcode(status)))
+    except OSError:
+        pass                       # something took the name meanwhile: no exit code rather than a followed link
+    os._exit(0)
+
+
+def _unlink(path):
+    try:
+        os.remove(path)            # a symlink is removed itself, never followed
+    except FileNotFoundError:
+        pass
+
+
+def start(job_id, command):
+    os.makedirs(_jobs(), mode=0o700, exist_ok=True)
+    _unlink(_path(job_id, "exit"))
+    _unlink(_path(job_id, "log"))
+    log_fd = os.open(_path(job_id, "log"), _NEW, 0o644)
+    ready_r, ready_w = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(ready_r)
+        _lead(job_id, command, log_fd, ready_w)
+    os.close(ready_w)
+    os.close(log_fd)
+    os.read(ready_r, 1)            # the leader has its own session and no longer holds our output
+    print(pid)
+    return 0
+
+
+def _read(path, tail_chars=None):
+    """A job file's text (its last ``tail_chars`` characters when given), never through a symlink; '' when it is
+    missing or refused. A long log is read from near its end only (a character is at most 4 bytes)."""
+    try:
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as handle:
+            if tail_chars is not None:
+                handle.seek(max(0, os.fstat(handle.fileno()).st_size - tail_chars * 4))
+            text = handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return ""
+    return text if tail_chars is None else text[-tail_chars:]
+
+
+def status(job_id, sid, tail_chars=LOG_TAIL_CHARS):
+    log = _read(_path(job_id, "log"), tail_chars)
+    try:
+        code = int(_read(_path(job_id, "exit")).strip())
+    except ValueError:
+        code = None
+    print(json.dumps({"running": bool(_session(sid)), "exit_code": code, "log": log}))
+    return 0
+
+
+def stop(sid):
+    _kill(_session(sid))
+    return 0
+
+
+def main(argv):
+    verb, args = (argv[1], argv[2:]) if len(argv) > 1 else ("", [])
+    if verb == "start" and len(args) == 2:
+        return start(args[0], args[1])
+    if verb == "reap":
+        return reap({int(a) for a in args})
+    if verb == "status" and len(args) in (2, 3):
+        tail = args[2] if len(args) == 3 else str(LOG_TAIL_CHARS)
+        if tail.isdigit() and int(tail) > 0:
+            return status(args[0], int(args[1]), int(tail))
+    if verb == "stop" and len(args) == 1:
+        return stop(int(args[0]))
+    print("usage: roost-job start <id> <command> | reap [sid ...] | status <id> <sid> [tail] | stop <sid>",
+          file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

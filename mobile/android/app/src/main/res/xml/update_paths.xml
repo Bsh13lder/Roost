@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The in-app update shares only the downloaded APKs in the cache's updates folder with Android's installer;
+     a file opened from the chat is shared from the cache's files folder with the phone's viewer. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+    <cache-path name="files" path="files/" />
+</paths>

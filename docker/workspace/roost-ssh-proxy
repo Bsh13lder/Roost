@@ -1,0 +1,42 @@
+#!/bin/sh
+# ssh's ProxyCommand in a bot's workspace: reach host $1 port $2 through the egress proxy (HTTP CONNECT).
+# The brake (owner, 2026-12-17): a bot guessing user names got the owner's home address banned by a server's
+# fail2ban (5 failures). So at most BRAKE_MAX new connections reach one server in BRAKE_WINDOW_S seconds;
+# repeated commands share one connection (ControlMaster in roost-ssh.conf), so ordinary work never meets it.
+# Git hosts don't ban, so they have no brake.
+BRAKE_MAX=3
+BRAKE_WINDOW_S=600
+
+proxy="${HTTPS_PROXY:-$https_proxy}"
+if [ -z "$proxy" ]; then
+    echo "This workspace has no internet. The user can turn on Internet in the workspace." >&2
+    exit 1
+fi
+proxy="${proxy#http://}"
+proxy="${proxy%/}"
+host="$1"
+
+brake() {
+    dir="${ROOST_SSH_TRIES_DIR:-/workspace/.home/.ssh/.tries}"
+    mkdir -p "$dir" 2>/dev/null || return 0
+    file="$dir/$(printf '%s' "$host" | tr -c 'A-Za-z0-9._-' '_' | sed 's|/|_|g')"
+    now=$(date +%s)
+    recent=$(awk -v now="$now" -v w="$BRAKE_WINDOW_S" '$1 + 0 > now - w' "$file" 2>/dev/null)
+    count=$(printf '%s\n' "$recent" | grep -c .)
+    if [ "$count" -ge "$BRAKE_MAX" ]; then
+        oldest=$(printf '%s\n' "$recent" | head -n 1)
+        minutes=$(( (oldest + BRAKE_WINDOW_S - now + 59) / 60 ))
+        echo "Roost: $BRAKE_MAX SSH connections to $host in 10 minutes already, so this one was not made" \
+             "(a server bans an address that keeps failing). Wait about $minutes min. If the login was refused," \
+             "don't try other user names or keys: ask the user for the right user and route." >&2
+        return 1
+    fi
+    { printf '%s\n' "$recent"; echo "$now"; } | grep . > "$file.tmp" && mv "$file.tmp" "$file"
+    return 0
+}
+
+case "$host" in
+    github.com|ssh.github.com|gitlab.com|bitbucket.org) ;;
+    *) brake || exit 1 ;;
+esac
+exec nc -X connect -x "$proxy" "$host" "$2"

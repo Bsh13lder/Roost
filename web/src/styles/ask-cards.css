@@ -1,0 +1,197 @@
+/* Cozy Ask cards (owner, 2026-12-06): a soft card with no border, a tinted tile and the question, two pill buttons,
+   a quiet session button, one small pill once answered, and a quiet pill for a failure. Tokens only. */
+
+.approval--ask {
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-panel);
+  box-shadow: var(--edge-inner), var(--shadow-md);
+}
+
+.ask-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.ask-head__tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-tint);
+  color: var(--color-accent-strong);
+}
+
+.ask-head__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ask-head__question {
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ask-head__sub {
+  color: var(--color-text-secondary);
+  font-size: var(--fs-body);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.approval--ask .approval__actions {
+  flex-wrap: nowrap;
+}
+
+.approval--ask .approval__actions .btn {
+  flex: 1 1 0;
+  height: 46px;
+  min-width: 0;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-lead);
+}
+
+.approval--ask .approval__actions .btn--primary {
+  border-color: transparent;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-weight: 600;
+}
+
+.approval--ask .approval__actions .btn--primary:hover:not(:disabled) {
+  background: var(--color-text-secondary);
+}
+
+.approval--ask .approval__actions .btn--secondary {
+  background: transparent;
+  border-color: var(--color-border);
+}
+
+.approval--ask .approval__actions .btn--ghost {
+  flex: 0 1 auto;
+  padding: 0 var(--space-3);
+  font-size: var(--fs-body);
+}
+
+.approval__session {
+  align-self: center;
+  height: 32px;
+  font-size: var(--fs-body);
+}
+
+/* A step's rows, quiet: small muted lines, never a heavy grid. */
+.approval--ask .arg-rows {
+  gap: 2px var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-caption);
+}
+
+.approval--ask .arg-rows__label {
+  color: var(--color-text-faint);
+}
+
+.approval--ask .crop-view {
+  width: 100%;
+  border: none;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+
+/* The upload card is picture-first: a big crop with the site as a chip over its bottom-left corner. */
+.crop-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-sunken);
+}
+
+.approval--ask .crop-view--hero {
+  display: block;
+  max-height: none;
+  height: var(--crop-hero-height);
+  object-fit: cover;
+}
+
+.crop-hero__host {
+  position: absolute;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-scrim);
+  color: var(--color-text);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.crop-hero__place {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-scrim);
+  color: var(--color-text);
+  font-size: var(--fs-caption);
+}
+
+/* An answered card, and a failure: one small centred pill. */
+.approval-line,
+.message--failure {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: var(--space-2);
+  max-width: min(100%, 340px);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-panel);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-body);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.message--failure {
+  list-style: none;
+  background: var(--color-danger-tint);
+  color: var(--color-danger-text);
+}
+
+.ask-icon {
+  flex: none;
+}
+
+.ask-icon--small {
+  width: 16px;
+  height: 16px;
+}
+
+.ask-icon--ok {
+  color: var(--color-ok);
+}
+
+.ask-icon--alert {
+  color: var(--color-danger);
+}
+
+.message--failure__count {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--color-danger-edge);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
