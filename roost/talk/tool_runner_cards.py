@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from roost.agreed.constants import AGREED_TOOLS
+from roost.agreed.guard import AgreedSource
 from roost.approvals import topics
 from roost.approvals.floor import hard_floor
 from roost.approvals.models import CardTooBig, PendingCall, steps_json
@@ -78,6 +80,12 @@ class CardSteps:
                 return None
             return OwnerReviewPage(await owner(), step)
         return read
+
+    def _agreed_source(self, call: ToolCallRequested) -> AgreedSource | None:
+        """The agreed check's page for a routine this call would write; ``None`` for any other call."""
+        if call.name not in AGREED_TOOLS or self._thread_id is None:
+            return None
+        return self._gate.agreed_source(self._user_id, self._thread_id, self._bot_id, call.arguments)
 
     def _routine_consent(self) -> ConsentRead | None:
         """A routine run's owner words for the routine reviewer of an act (step 3), read only when it reviews, with the

@@ -2,8 +2,9 @@
 // samples are gathered into 20 ms frames; each frame's loudness drives the orb and steps the endpointer once, which
 // cuts what you say into turns, each handed over as a 16 kHz WAV. Three modes: listening; guarded (the bot speaks
 // and the browser cancels its echo: only a clearly louder voice counts, and a start is a barge-in); off (the bot
-// speaks with no echo cancellation, or you muted it: blocks are ignored and a half-heard turn is dropped). Nothing
-// is stored.
+// speaks with no echo cancellation, or you muted it: blocks are ignored and a half-heard turn is dropped). A short
+// pause hands over what was said so far, so it can be heard before the turn is over (faster calls F2). Nothing is
+// stored.
 import {
   ENDPOINT_DEFAULTS, ENDPOINT_GUARDED, ENDPOINT_IDLE, flushEndpoint, stepEndpoint, type EndpointOptions,
   type EndpointState,
@@ -12,6 +13,12 @@ import { openMic } from "./recorder";
 import { recordingToWav } from "./wav";
 
 export const FRAME_MS = 20;
+export const EARLY_PAUSE_MS = 300; // quiet this long: hear what was said so far, while the turn may still go on
+
+export interface PauseHandlers {
+  readonly onPause?: (wav: Blob) => void; // a pause that may be the end: the turn so far
+  readonly onResume?: () => void; // it wasn't: you talk on, or the turn was dropped
+}
 
 export interface TurnCollector {
   readonly push: (chunk: Float32Array) => number | null; // the frame's loudness once a frame is complete
@@ -43,12 +50,13 @@ function createFramer(sampleRate: number) {
 
 export function createTurnCollector(
   sampleRate: number, onTurn: (wav: Blob) => void, options: EndpointOptions = ENDPOINT_DEFAULTS,
-  onStart?: () => void,
+  onStart?: () => void, pause: PauseHandlers = {},
 ): TurnCollector {
   let current = options;
   let state: EndpointState = ENDPOINT_IDLE;
   let before: Frame[] = []; // the last prerollMs, kept while waiting
   let turn: Float32Array[] = [];
+  let paused = false; // this pause was handed over
   const frameOf = createFramer(sampleRate);
 
   const keepBefore = (frame: Frame) => {
@@ -60,9 +68,28 @@ export function createTurnCollector(
     }
   };
 
+  const takeBack = () => {
+    if (paused) pause.onResume?.();
+    paused = false;
+  };
+
   const finish = (event: "end" | "cut" | "drop" | null) => {
-    if (event === "end" || event === "cut") onTurn(recordingToWav(turn, sampleRate));
+    if (event === "end" || event === "cut") {
+      paused = false; // the pause was the end: what it handed over stands
+      onTurn(recordingToWav(turn, sampleRate));
+    }
+    if (event === "drop") takeBack();
     if (event !== null) turn = [];
+  };
+
+  // After a frame of a turn still going on.
+  const followPause = () => {
+    if (!state.speaking || state.quietMs === 0) {
+      takeBack();
+    } else if (!paused && state.quietMs >= EARLY_PAUSE_MS && state.speechMs - state.quietMs >= current.minSpeechMs) {
+      paused = true;
+      pause.onPause?.(recordingToWav(turn, sampleRate));
+    }
   };
 
   const push = (chunk: Float32Array) => {
@@ -79,6 +106,7 @@ export function createTurnCollector(
       turn = [...turn, ...frame.blocks];
     }
     if (next.event !== "start") finish(next.event);
+    followPause();
     return frame.level;
   };
 
@@ -89,6 +117,7 @@ export function createTurnCollector(
   };
 
   const reset = () => {
+    takeBack();
     state = { ...ENDPOINT_IDLE, floor: state.floor, levels: state.levels };
     before = [];
     turn = [];
@@ -107,7 +136,7 @@ export interface CallMic {
   readonly close: () => void;
 }
 
-export interface CallMicHandlers {
+export interface CallMicHandlers extends PauseHandlers {
   readonly onLevel: (level: number) => void;
   readonly onTurn: (wav: Blob) => void;
   readonly onBargeIn?: () => void; // guarded mode heard you over the bot
@@ -129,7 +158,7 @@ export async function openCallMic(handlers: CallMicHandlers, context?: AudioCont
   }, context);
   turns = createTurnCollector(mic.sampleRate, handlers.onTurn, ENDPOINT_DEFAULTS, () => {
     if (mode === "guarded") handlers.onBargeIn?.();
-  });
+  }, { onPause: (wav) => handlers.onPause?.(wav), onResume: () => handlers.onResume?.() });
   const onState = () => handlers.onAudioState?.(mic.context.state);
   mic.context.addEventListener("statechange", onState);
   return {

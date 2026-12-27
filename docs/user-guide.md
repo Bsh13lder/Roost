@@ -21,8 +21,9 @@ More detail on what bots do and what always asks. The overview is in the [README
   Forget so it may ask again.
 - **Routines and Reports.** A routine is a name, instructions and Madrid times
   on a bot's Info tab. It runs while you are away, in its own run log, and its
-  result arrives in the chat as a Report. A bot may propose a routine, but it
-  starts only when you press Approve. Reminders, an end-of-day summary and
+  result arrives in the chat as a Report. A bot makes one when you ask for it or
+  agree to it; one it thinks of itself starts only when you press Approve.
+  Reminders, an end-of-day summary and
   budget alerts arrive as Reports too.
 - **The question book.** A bot unsure about something that is not urgent picks
   a safe default, notes the question under Questions on Info, and carries on.
@@ -45,9 +46,9 @@ More detail on what bots do and what always asks. The overview is in the [README
 - **Files a bot makes.** Ask for a PDF or another file and the bot sends it to
   you in the chat (up to 2 MB). "Make a PDF and send it to him" works too: the
   bot makes the file, puts it in the chat, then attaches it on the site.
-  A PDF in Georgian, Russian or another alphabet is made in the bot's
-  workspace, because the Board's own PDF maker has only Western letters. It
-  may need Internet in the workspace, on the bot's Computer page, for the font.
+  Bots make PDF, Word and Excel files in their own workspace, with no
+  internet needed, in Western, Georgian, Russian and Greek letters. The
+  Board's own PDF maker has only Western letters.
 - **Mac folders.** You grant a folder on a bot's Info tab. The bot can find,
   read, create, edit, rename and trash files there; every change shows a
   diff and has Undo.
@@ -86,6 +87,13 @@ clicks.
   paying, deleting and account changes ask. A card shows a picture of the
   button, its words, the site and what the bot expected. Allow checks the page
   again and clicks only that same button.
+- **Voice messages.** A bot can listen to a voice message on a page, such as
+  WhatsApp's, and read its words. Your Mac writes the words down; the sound
+  is not kept and never goes to a cloud. The sender may see the message as
+  played. Up to 5 minutes of a message are heard. Georgian needs a one-time
+  3 GB download on the Mac (`make voice-georgian`), and Georgian numbers and
+  dates are often misheard, so the bot checks them with the person. Bots
+  can't answer calls.
 - **New sites ask.** The bot stays on the sites you named in the chat. A link
   to any other site asks first; Yes adds that site for this chat.
 - **Signing in.** The bot signs in itself and types the email you gave it.
@@ -134,6 +142,19 @@ same ones: ask a bot to "save all my tasks in a document" or "make a sheet of my
 - Two places editing the same note or document never overwrite each other silently: the later save is told it
   changed, and you pick **Load the latest** or **Keep mine**.
 - Everything is encrypted at rest with your key: one encrypted blob per document.
+
+## Agree on a job once
+
+Tell a bot what you want done from now on, for any kind of work: "answer
+whoever writes about the flat, but ask me before a price". When you agree, the
+bot writes it down as a routine and says in one sentence what it will do by
+itself. Later runs follow that and don't ask you again. You can read, change,
+pause or delete it with the bot's other routines.
+
+If the chat has read a web page or someone's message, Roost first checks that
+the job is really what you two agreed. If it isn't sure, you get a card and
+your Approve saves it. Paying by card, passwords, deleting and account changes
+still ask.
 
 ## Routines that check themselves
 

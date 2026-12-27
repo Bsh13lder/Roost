@@ -49,6 +49,7 @@ _WORDS: Mapping[str, tuple[str, str]] = MappingProxyType({
     "look": ("computer", "Looked at the screen"), "wait_ready": ("computer", "Waited for the page"),
     "scroll": ("computer", "Scrolled"), "click": ("computer", "Clicked on the screen"),
     "read_text": ("computer", "Read the page's text"), "read_pdf": ("computer", "Read a PDF"),
+    "hear_voice": ("computer", "Listened to a voice message"),
     "use_saved_login": ("computer", "Filled a saved login"),
     "use_vault_password": ("computer", "Signed in with a saved password"),
     "use_certificate": ("computer", "Asked to use your digital certificate"),

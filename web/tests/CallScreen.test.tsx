@@ -209,6 +209,43 @@ describe("CallScreen: a turn", () => {
     expect(mic.modes.at(-1)).toBe("listening");
   });
 
+  it("hearing starts in your pause, and the turn uses it: nothing is heard twice", async () => {
+    const { hits } = stubServer();
+    const { onSend } = setup();
+    await waitFor(() => expect(speech.lines).toEqual(["greeting"]));
+    const heard = () => hits.filter((h) => h.url === "/api/voice/transcribe").length;
+    await act(async () => { mic.handlers?.onPause?.(WAV); });
+    await waitFor(() => expect(heard()).toBe(1));
+    expect(status()).toBe("Listening"); // still your turn
+    expect(onSend).not.toHaveBeenCalled();
+    await say();
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(heard()).toBe(1);
+  });
+
+  it("talking on after a pause throws the early hearing away", async () => {
+    const { hits } = stubServer();
+    const { onSend } = setup();
+    await waitFor(() => expect(speech.lines).toEqual(["greeting"]));
+    await act(async () => { mic.handlers?.onPause?.(WAV); mic.handlers?.onResume?.(); });
+    expect(onSend).not.toHaveBeenCalled();
+    await say();
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(hits.filter((h) => h.url === "/api/voice/transcribe")).toHaveLength(2);
+  });
+
+  it("an early hearing that fails is heard again", async () => {
+    stubServer();
+    const { onSend } = setup();
+    await waitFor(() => expect(speech.lines).toEqual(["greeting"]));
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+    await act(async () => { mic.handlers?.onPause?.(WAV); });
+    vi.stubGlobal("fetch", real);
+    await say();
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("Add milk to my list", { call: true, spoken: true }));
+  });
+
   it("an english_fix line for this turn takes the place of the plain caption of your words", async () => {
     stubServer();
     const { update } = setup();

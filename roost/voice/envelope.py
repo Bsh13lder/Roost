@@ -18,19 +18,18 @@ from dataclasses import dataclass
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, field_validator
 
 from roost.voice.constants import (
+    HEAR_LANGUAGE_BY_NAME,
     HEAR_CONTEXT_LEAD,
     VOICE_CONTEXT_CHARS_MAX,
     VOICE_CONTEXT_TERM_CHARS_MAX,
     VOICE_CONTEXT_TERM_CHARS_MIN,
     VOICE_CONTEXT_TERMS_MAX,
     VOICE_HEAR_HINT_BYTES_MAX,
-    VOICE_LANGUAGES,
 )
 
 _LENGTH = struct.Struct(">I")
 _TERM = re.compile(r"^[^\W_][\w' .&-]*$", re.UNICODE)     # starts with a letter or digit; no markup, no newline
 _DIGITS_ONLY = re.compile(r"^[\d .+-]+$")
-_ASR_NAMES = {lang.asr.lower(): lang.asr for lang in VOICE_LANGUAGES}
 
 
 class EnvelopeError(ValueError):
@@ -93,7 +92,7 @@ class _HintIn(BaseModel):
     def _language(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        name = _ASR_NAMES.get(value.lower())
+        name = HEAR_LANGUAGE_BY_NAME.get(value.casefold())
         if name is None:
             raise ValueError("not a language the hearing model knows")
         return name

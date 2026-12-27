@@ -112,8 +112,9 @@ async def test_backgrounded_process_is_reaped_after_exec_returns(manager: Worksp
     # container's own foreground process is left -- not the backgrounded
     # `sleep 600`.
     rows = _docker_top_rows(container_name(bot_id))
-    assert len(rows) == 1
-    assert "sleep" in rows[0] and "600" not in rows[0]
+    own = [row for row in rows if "docker-init" not in row]      # --init (Workspace 2) is Docker's own reaper
+    assert len(own) == 1
+    assert "sleep" in own[0] and "600" not in own[0]
 
 
 async def test_read_only_rootfs_blocks_writes_outside_workspace(manager: WorkspaceManager, bot_id: str):
@@ -145,3 +146,16 @@ async def test_remove_deletes_the_container(manager: WorkspaceManager, bot_id: s
 
     inspect = _run_sync(["docker", "inspect", container_name(bot_id)])
     assert inspect.returncode != 0
+
+
+async def test_the_workspace_makes_a_georgian_pdf_offline(manager: WorkspaceManager, bot_id: str):
+    # Owner, 2026-12-25: with no font and no PDF tool in the image, a bot could not make this file at all.
+    page = "<meta charset=utf-8><h1>გამარჯობა</h1><p>Привет, señor</p>"
+    read = "from pypdf import PdfReader; print(PdfReader('a.pdf').pages[0].extract_text())"
+    await manager.start(bot_id)
+
+    result = await manager.exec(
+        bot_id, ["sh", "-c", f"echo '{page}' > a.html && weasyprint a.html a.pdf && python3 -c \"{read}\""], 60)
+
+    assert result.exit_code == 0, result
+    assert "გამარჯობა" in result.stdout and "Привет, señor" in result.stdout

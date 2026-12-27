@@ -54,7 +54,7 @@ async def test_switch_tab_brings_it_up_makes_it_the_bots_and_needs_a_look_before
     assert switched.text == tab_texts.SWITCHED_TEXT.format(index=3, host="mail.example")
     assert rig.desk.fake_tabs.mine == "MAIL"
     clicked = await step(cu, "click", target={"text": "Jobs"}, expect="jobs show")
-    assert clicked.text == LOOK_FIRST_TEXT
+    assert clicked.text.startswith(LOOK_FIRST_TEXT)
 
 
 async def test_a_tab_number_needs_a_listing_and_a_tab_that_is_still_there(rig):

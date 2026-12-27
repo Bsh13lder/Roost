@@ -30,7 +30,7 @@ COMPACTED_RESULT_TEXT: Final = "[no longer shown; read it again if you need it]"
 PAGE_STUB_LEAD: Final = "[page no longer shown: "
 PAGE_STUB_TAIL: Final = "; read it again if you need it]"
 # The tools whose result is a page: the stub keeps the page's title and address.
-PAGE_TOOLS: Final = frozenset({"open_page", "read_page", "read_text", "fetch_text", "read_pdf", "web_search"})
+PAGE_TOOLS: Final = frozenset({"open_page", "read_page", "read_text", "fetch_text", "read_pdf", "web_search", "hear_voice"})
 _LOOK: Final = "look"
 # A result that starts like this is an outcome the bot must keep in view, never a page to forget.
 _KEPT_PREFIXES: Final = ("Refused", "Not performed", "Not shown", "Blocked:", "Stuck:", "Asked:", "Error")

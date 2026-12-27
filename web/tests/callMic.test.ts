@@ -53,6 +53,40 @@ describe("createTurnCollector", () => {
     loud.forEach((l) => expect(l).toBeCloseTo(0.03, 2));
   });
 
+  it("a pause hands over what was said so far once; talking on takes it back", () => {
+    const onTurn = vi.fn();
+    const onPause = vi.fn();
+    const onResume = vi.fn();
+    const turns = createTurnCollector(RATE, onTurn, ENDPOINT_DEFAULTS, undefined, { onPause, onResume });
+    for (let i = 0; i < 25; i += 1) turns.push(block(0)); // the room
+    for (let i = 0; i < 40; i += 1) turns.push(block(0.2)); // 800 ms of voice
+    for (let i = 0; i < 20; i += 1) turns.push(block(0)); // 400 ms: a pause, not the end
+    expect(onPause).toHaveBeenCalledTimes(1);
+    expect((onPause.mock.calls[0][0] as Blob).type).toBe("audio/wav");
+    expect(onTurn).not.toHaveBeenCalled();
+    for (let i = 0; i < 20; i += 1) turns.push(block(0.2));
+    expect(onResume).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 50; i += 1) turns.push(block(0));
+    expect(onPause).toHaveBeenCalledTimes(2);
+    expect(onTurn).toHaveBeenCalledTimes(1);
+    expect(onResume).toHaveBeenCalledTimes(1); // the turn ended quietly: the second one stands
+  });
+
+  it("a cough is never handed over early, and a turn dropped after a pause is taken back", () => {
+    const onPause = vi.fn();
+    const onResume = vi.fn();
+    const turns = createTurnCollector(RATE, vi.fn(), ENDPOINT_DEFAULTS, undefined, { onPause, onResume });
+    for (let i = 0; i < 25; i += 1) turns.push(block(0));
+    for (let i = 0; i < 8; i += 1) turns.push(block(0.2));
+    for (let i = 0; i < 50; i += 1) turns.push(block(0));
+    expect(onPause).not.toHaveBeenCalled();
+    for (let i = 0; i < 40; i += 1) turns.push(block(0.2));
+    for (let i = 0; i < 20; i += 1) turns.push(block(0));
+    turns.reset();
+    expect(onPause).toHaveBeenCalledTimes(1);
+    expect(onResume).toHaveBeenCalledTimes(1);
+  });
+
   it("a cough and a reset hand over nothing", () => {
     const onTurn = vi.fn();
     const turns = createTurnCollector(RATE, onTurn);

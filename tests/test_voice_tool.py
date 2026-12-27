@@ -32,7 +32,7 @@ from roost.voice.constants import DEFAULT_VOICE, VoiceSettings
 from roost.voice.prompt import voice_section
 from roost.voice.service import VoiceSettingsService
 from roost.voice.settings import VoicePatch, apply_patch
-from roost.voice.speak_ahead import SpeakAhead
+from roost.voice.speak_ahead import SpeakAhead, live_key
 from roost.voice.spoken import SpeechCache
 from roost.voice.tool_specs import SET_MY_VOICE, VOICE_TOOL_DEFS
 from roost.voice.tools import BAD_VOICE_ARGS, VoiceTools, voice_changed_text
@@ -244,7 +244,7 @@ async def test_a_call_speaks_its_next_part_in_the_new_voice():
         "id": "m1", "thread_id": "t1", "role": "bot", "body": "", "seq": 0, "kind": "text", "author_bot_id": "b1"}})
     ahead.listen("u1", {"type": "text_delta", "thread_id": "t1", "message_id": "m1", "delta": "First part. "})
     await ahead.wait_idle()
-    assert cache.get(("m1", 0, "aiden", "natural")) is not None
+    assert cache.get(live_key("m1", 0, "aiden", "natural")) is not None
     bot_frame = {"type": "bot_updated", "bot": {"id": "b1", "voice": json.loads(json.dumps({
         "speaker": "serena", "tone": "warm", "speed": 1.5, "read_aloud": False, "correct_english": True}))}}
     ahead.listen("u1", bot_frame)
@@ -252,7 +252,7 @@ async def test_a_call_speaks_its_next_part_in_the_new_voice():
     ahead.listen("u1", {"type": "text_delta", "thread_id": "t1", "message_id": "m1", "delta": "Second part."})
     ahead.listen("u1", {"type": "message_done", "thread_id": "t1", "message_id": "m1"})
     await ahead.wait_idle()
-    assert cache.get(("m1", 1, "serena", "warm")) is not None
+    assert cache.get(live_key("m1", 1, "serena", "warm")) is not None
     # a frame with a strange voice, or for another bot, changes nothing
     ahead.listen("u1", {"type": "bot_updated", "bot": {"id": "b1", "voice": {"speaker": "nobody"}}})
     ahead.listen("u1", {"type": "bot_updated", "bot": {"id": "b2", "voice": {"speaker": "ryan", "tone": "calm",

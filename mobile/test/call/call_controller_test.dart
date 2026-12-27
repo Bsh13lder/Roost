@@ -61,6 +61,12 @@ class FakeCallMic implements CallMic {
   /// Only room noise, [ms] of it.
   void pushQuiet({int ms = 300}) => _add(quiet(ms));
 
+  /// You talk on after a pause, then end the turn.
+  void pushMore({int ms = 800}) => _add([...tone(ms), ...quiet(1200)]);
+
+  /// Speech and a pause too short to end the turn.
+  void pushPause({int ms = 800}) => _add([...quiet(300), ...tone(ms), ...quiet(500)]);
+
   void _add(List<int> all) {
     if (_parked) return;
     for (var at = 0; at < all.length; at += 3200) {
@@ -470,5 +476,44 @@ void main() {
     expect(r.stops, 1);
     expect(r.ends, 1);
     expect(r.call.phase, CallPhase.ended);
+  });
+
+  group('hearing in your pause', () {
+    test('it starts before the turn is over, and the turn uses it', () async {
+      final r = Rig();
+      await r.up();
+      r.mic.pushPause();
+      await pumpEventQueue();
+      expect(r.transcribed, hasLength(1));
+      expect(r.call.phase, CallPhase.listening, reason: 'still your turn');
+      expect(r.sent, isEmpty);
+      r.mic.pushQuiet(ms: 400);
+      await pumpEventQueue();
+      expect(r.sent, ['Add milk']);
+      expect(r.transcribed, hasLength(1), reason: 'nothing is heard twice');
+    });
+
+    test('talking on throws it away', () async {
+      final r = Rig();
+      await r.up();
+      r.mic.pushPause();
+      await pumpEventQueue();
+      r.heard = 'Add milk and bread';
+      r.mic.pushMore();
+      await pumpEventQueue();
+      expect(r.sent, ['Add milk and bread']);
+    });
+
+    test('one that fails is heard again', () async {
+      final r = Rig()..transcribeError = const ApiException('busy', status: 502);
+      await r.up();
+      r.mic.pushPause();
+      await pumpEventQueue();
+      r.transcribeError = null;
+      r.mic.pushQuiet(ms: 400);
+      await pumpEventQueue();
+      expect(r.sent, ['Add milk']);
+      expect(r.transcribed, hasLength(2));
+    });
   });
 }

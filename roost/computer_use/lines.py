@@ -16,6 +16,7 @@ LOOK_LINE = "Looked at the screen"
 WAIT_LINE = "Waiting for the page"
 READ_LINE = "Read the page's text"
 READ_PDF_LINE = "Read a PDF"
+HEAR_LINE = "Listened to a voice message"
 _NO_LABEL = "the page"
 
 
@@ -46,6 +47,8 @@ def act_line(tool: str, r: ActResolution | None, args: Mapping[str, Any]) -> str
         return READ_LINE
     if tool == "read_pdf":
         return READ_PDF_LINE
+    if tool == "hear_voice":
+        return HEAR_LINE
     if tool == "scroll":
         return f"Scrolled {'up' if args.get('direction') == 'up' else 'down'}"
     if tool == "click":

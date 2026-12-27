@@ -24,6 +24,7 @@ from pydantic import (
 
 from roost.computer_use.money_words import amounts_of, credits_count
 from roost.owner_words.constants import OWNER_WORDS_MAX_CHARS
+from roost.voice.constants import HEAR_LANGUAGE_BY_NAME
 from roost.constants import (
     CERT_ROW_MAX_CHARS,
     CU_UPLOAD_BOX_MAX_CHARS,
@@ -269,6 +270,21 @@ class ReadPdfIn(_ToolIn):
     index: ControlIndex | None = None
     start: int = Field(0, ge=0)
     find: str | None = Field(None, min_length=1, max_length=CU_READ_FIND_MAX)
+
+
+class HearVoiceIn(_ToolIn):
+    """hear_voice: a voice message's play button by its number, and the language it is in when the bot knows it."""
+
+    index: ControlIndex
+    language: str | None = None
+
+    @field_validator("language")
+    @classmethod
+    def _language(cls, value: str | None) -> str | None:
+        name = HEAR_LANGUAGE_BY_NAME.get(value.strip().casefold()) if value is not None else None
+        if value is not None and name is None:
+            raise ValueError("language must be the language's English name, such as Spanish or Georgian")
+        return name
 
 
 class LookIn(_ToolIn):

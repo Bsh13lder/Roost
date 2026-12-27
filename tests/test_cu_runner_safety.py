@@ -195,7 +195,7 @@ async def test_pieces_in_different_fields_are_judged_apart(cfg):
 
 async def test_a_look_first_refusal_writes_one_never_row(rig, cfg):
     cu = rig.computer()
-    assert (await step(cu, "click", target={"text": "Jobs"}, expect="jobs")).text == LOOK_FIRST_TEXT
+    assert (await step(cu, "click", target={"text": "Jobs"}, expect="jobs")).text.startswith(LOOK_FIRST_TEXT)
     assert await _audit(cfg, rig.user_id) == [("click", "never", "loop_refused")]
 
 

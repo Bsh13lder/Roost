@@ -52,7 +52,7 @@ async def test_a_browsing_click_lands_and_announces_clicked_apply(rig):
 
 async def test_an_act_before_any_look_is_refused(rig):
     cu = rig.computer()
-    assert (await step(cu, "click", target={"text": "Jobs"}, expect="jobs")).text == LOOK_FIRST_TEXT
+    assert (await step(cu, "click", target={"text": "Jobs"}, expect="jobs")).text.startswith(LOOK_FIRST_TEXT)
     assert rig.desk.inputs == ()
 
 
@@ -184,7 +184,7 @@ async def test_scroll_needs_a_look_before_the_next_click(rig):
     await step(cu, "look")
     scrolled = await step(cu, "scroll", direction="down", amount=2)
     assert "Scrolled down" in scrolled.text and rig.events.pointers()[-1]["kind"] == "scroll"
-    assert (await step(cu, "click", target={"text": "Jobs"}, expect="jobs")).text == LOOK_FIRST_TEXT
+    assert (await step(cu, "click", target={"text": "Jobs"}, expect="jobs")).text.startswith(LOOK_FIRST_TEXT)
 
 
 async def test_bad_arguments_are_refused_in_plain_words(rig):

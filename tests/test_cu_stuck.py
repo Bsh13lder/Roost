@@ -61,11 +61,13 @@ async def test_a_second_miss_in_a_routine_is_a_blocked_result(rig):
     assert text.startswith("Blocked:") and "Next:" in text
 
 
-async def test_a_miss_needs_a_fresh_look_before_trying_again(rig):
+async def test_a_miss_brings_a_fresh_look_and_the_next_try_counts(rig):
     cu = rig.computer()
     await step(cu, "look")
     await step(cu, "click", target={"text": "Checkout"}, expect="cart")
-    assert (await step(cu, "click", target={"text": "Checkout"}, expect="cart")).text.startswith("Look first")
+    # Owner, 2026-12-25: the miss carries the fresh look (runner_refresh.py), so the next try runs at once.
+    assert (await step(cu, "click", target={"text": "Checkout"}, expect="cart")).text.startswith("I couldn't find")
+    assert set(cu.state.tries.values()) == {2}
 
 
 async def test_a_covered_target_counts_toward_the_two_tries(rig):

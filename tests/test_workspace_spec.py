@@ -127,7 +127,7 @@ async def test_start_builds_the_exact_docker_run_argv(manager, runner, config):
         "--tmpfs", "/home/desk:rw,size=64m,uid=10001,gid=10001",
         "--mount", f"type=bind,src={bind_src},dst=/workspace",
         "--label", f"app.roost.bot={_BOT_ID}",
-        "--label", "app.roost.spec=8",
+        "--label", "app.roost.spec=9",
         "roost-workspace:dev",
     ]
 
@@ -637,7 +637,7 @@ def test_exec_result_is_a_frozen_dataclass():
 # never lost track of.
 
 
-def _ps_outcome(rows: list[tuple[str, str]], spec: str = "8") -> _RunOutcome:
+def _ps_outcome(rows: list[tuple[str, str]], spec: str = "9") -> _RunOutcome:
     lines = [f"{name}\t{state}\t\t{spec}" for name, state in rows]
     return _RunOutcome(returncode=0, stdout="\n".join(lines).encode(), stderr=b"", timed_out=False)
 
@@ -753,6 +753,6 @@ def test_keeper_app_reconciles_workspace_state_on_startup(config: RoostConfig, r
         assert response.json() == {"browser": "stopped", "workspace": "running", "computer": "absent"}
 
 
-def test_the_spec_is_six_so_old_workspaces_get_ssh():
+def test_the_spec_is_nine_so_old_workspaces_get_the_file_tools():
     from roost.keeper import workspaces
-    assert workspaces._SPEC == "8"
+    assert workspaces._SPEC == "9"

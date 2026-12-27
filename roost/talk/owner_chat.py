@@ -3,8 +3,9 @@
 In a run your own message started in your 1:1 chat, one that can show a card and is no routine run, the bot changes
 what you ask for even after the chat read web content: your records, its memories, its routines, a bot's model and
 its own instructions. The approval mode still decides (an Ask card, Auto-edit or a plan step), exactly as in a clean
-run; no model check stands in front of it. A file in the chat (one you sent, or a mail attachment the bot kept) may
-be saved to your Mac or Google Drive the same way (``mac_save_file``, ``drive_save``), and a Gmail draft saved
+run; no model check stands in front of it, except a routine's instructions (its permission later, with nobody
+watching), which go to the agreed check (``roost/agreed/``, owner, 2026-12-25). A file in the chat (one you sent, or
+a mail attachment the bot kept) may be saved to your Mac or Google Drive the same way (``mac_save_file``, ``drive_save``), and a Gmail draft saved
 (``mail_draft``). A routine, a handoff, a room or a helper keeps D3's refusal. A Mac file
 keeps its own rule (``mac_edit``'s relaxation), and ``create_bot`` the create check."""
 
@@ -12,9 +13,12 @@ from __future__ import annotations
 
 from typing import Final
 
+from roost.agreed.constants import AGREED_REASON
 from roost.talk.verdict import GateContext
 
 OWNER_CHAT_REASON: Final = "owner_chat_change"
+# A ``do`` for one of the bot's own things in your chat: its handler runs with a clean context.
+OWNER_OK_REASONS: Final = frozenset({OWNER_CHAT_REASON, AGREED_REASON})
 
 # Owner, 2026-11-05 ("only pay needs confirmation, like Grok"): in your own chat a committing click, typing details
 # you gave and the bot's own programs just run; only these commit classes keep their card (a button Roost can't

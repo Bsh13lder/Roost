@@ -52,13 +52,15 @@ from roost.computer_use.lines import act_line, label_of, screen_line
 from roost.computer_use.look import glance, look
 from roost.computer_use.marks import PageMarks
 from roost.computer_use.models import (
-    COUNT_FREE_CLASSES, ActResolution, CertificateIn, LookIn, OpenAppIn, PageTarget, ReadPdfIn, ReadTextIn, SavedLoginIn, UploadFileIn, UploadIn, VaultLoginIn,
+    COUNT_FREE_CLASSES, ActResolution, CertificateIn, HearVoiceIn, LookIn, OpenAppIn, PageTarget, ReadPdfIn, ReadTextIn, SavedLoginIn, UploadFileIn, UploadIn, VaultLoginIn,
     ScreenshotIn, ScrollIn,
 )
 from roost.computer_use.outcome import CuOutcome
 from roost.computer_use.runner_cards import ActCards, ConsentRead, skip_outcome, unsure_step
 from roost.computer_use.runner_desktop import DesktopActs
 from roost.computer_use.runner_lessons import LessonWatch
+from roost.computer_use.runner_refresh import NoTyped, RefreshedRefusal
+from roost.computer_use.runner_hear import VoiceHearing
 from roost.computer_use.runner_read import PageReading
 from roost.computer_use.runner_rerun import ApprovedRerun
 from roost.computer_use.runner_typing import NOTHING_TYPED, CheckedTyping
@@ -94,7 +96,7 @@ from roost.events.hub import EventHub
 from roost.lessons.signals import LessonSignals
 from roost.llm.types import SCREENSHOT_SHOWN, ToolCallRequested
 from roost.talk.verdict import GateContext
-
+from roost.voice.ears import Ears
 from roost.talk.plain_address import apply_address, plain_address
 from roost.computer_use.texts import (  # noqa: F401  (re-exported: the tests and ToolRunner read them here)
     _INPUT_WORDS, AREA_OFF_SCREEN_TEXT, ASLEEP_TEXT, BAD_ARGS_TEXT, BLIND_SCROLL_TEXT, BLOCKED_NOTE, BROWSER_SILENT_TEXT, BUDGET_NOTE,
@@ -130,15 +132,7 @@ class ScreenKit:
     leases: loop.ComputerUseLease
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
     signals: LessonSignals | None = None      # lessons: app.state.lesson_signals (None: nothing is recorded)
-
-
-class _NoTyped:
-    """``look`` reads the expect line only: whether a field still holds what was typed needs an in-page compare
-    that isn't built yet, and a wrong "no" would make the bot type again."""
-
-    def __init__(self, expect: str) -> None:
-        self.expect = expect
-        self.typed: dict[str, str] = {}
+    ears: Ears | None = None                  # hear_voice: the Mac's voice service
 
 
 def _first_error(exc: ValidationError) -> str:
@@ -171,14 +165,15 @@ def _card_url(url: str) -> str:
 
 
 class ComputerUse(ActCards, DesktopActs, ApprovedRerun, PageReading, CheckedTyping, LessonWatch, SavedLogin, VaultLogin,
-                  CertUse, PictureUpload, FileUpload, PurchaseRuns):
+                  CertUse, PictureUpload, FileUpload, PurchaseRuns, RefreshedRefusal, VoiceHearing):
     def __init__(self, run: CuRun, *, desk: Any, gate: Any, events: EventHub, leases: loop.ComputerUseLease,
                  control: ControlLock | None, announce: Announce,
                  clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
                  signals: LessonSignals | None = None, own_sites: frozenset[str] = frozenset(),
-                 cert: CertKit | None = None) -> None:
+                 cert: CertKit | None = None, ears: Ears | None = None) -> None:
         self._run = run
+        self._ears = ears                            # hear_voice: None hears nothing and says so
         self._cert = cert                            # Vault: certificates: only a card's Yes installs
         self._desk = desk
         self._gate = gate
@@ -356,6 +351,8 @@ class ComputerUse(ActCards, DesktopActs, ApprovedRerun, PageReading, CheckedTypi
         why = loop.precheck(self.state, call.name, self._epoch(), call.arguments)
         if why == loop.BUDGET_TEXT:
             return await self._stuck(BUDGET_NOTE.format(host=await self._host() or "this site"), why)
+        if why == loop.LOOK_FIRST_TEXT:
+            return await self._look_first()
         if why is not None:
             return CuOutcome(why)
         self._act_epoch = self._epoch()
@@ -419,6 +416,8 @@ class ComputerUse(ActCards, DesktopActs, ApprovedRerun, PageReading, CheckedTypi
             return await self._read_text(args)
         if isinstance(args, ReadPdfIn):
             return await self._read_pdf(args)
+        if isinstance(args, HearVoiceIn):
+            return await self._hear_voice(args, ctx)
         if isinstance(args, SavedLoginIn):
             return await self._saved_login(args)
         if isinstance(args, VaultLoginIn):
@@ -459,7 +458,7 @@ class ComputerUse(ActCards, DesktopActs, ApprovedRerun, PageReading, CheckedTypi
         await self._announce(act_line("look", None, {}))
         closed, self._consent_tried = await close_consent(self._desk.page(), self._desk, self._consent_tried,
                                                           held=self._held(), sleep=self._sleep)
-        result = await look(self._desk.page(), _NoTyped(self.state.expect),
+        result = await look(self._desk.page(), NoTyped(self.state.expect),
                             notes=(*self._guard_notes(), *((closed,) if closed else ())), picture=picture)
         self.state = loop.after_look(self.state, self._epoch())
         self._image, self._marks = result.image, result.marks
@@ -584,12 +583,12 @@ class ComputerUse(ActCards, DesktopActs, ApprovedRerun, PageReading, CheckedTypi
         r = await self.resolve(call.name, args, aimed=aimed)
         self._resolved, self._reviewed = r, None
         if self._stale_click(call, r):
-            return CuOutcome(loop.LOOK_FIRST_TEXT)
+            return await self._refused_with_glance(loop.LOOK_FIRST_TEXT)
         missed = await self._missed(call, r)
         if missed is not None:
             return await self._miss(call, r, *missed)
         if call.name == "type" and not self._typing_where_clicked(r):
-            return CuOutcome(loop.LOOK_FIRST_TEXT)
+            return await self._refused_with_glance(loop.LOOK_FIRST_TEXT)
         verdict = await self._gate.decide(self._run.user_id, self._run.bot_id, call.name, dict(call.arguments),
                                           replace(self._buy_ctx(ctx), fence=self._fence), act=r, review=self._review_page,
                                           send=self._send_source, routine=self._act_source(call, r, ctx.tainted, self._consent))
@@ -648,8 +647,11 @@ class ComputerUse(ActCards, DesktopActs, ApprovedRerun, PageReading, CheckedTypi
     async def _miss(self, call: ToolCallRequested, r: ActResolution, text: str,
                     closers: frozenset[int] = frozenset()) -> CuOutcome:
         self.state, last = loop.after_miss(self.state, loop.aim_key(call.name, call.arguments), closers=closers)
-        if not last:
+        if not last and closers:                 # the sentence names the dialog's buttons by the numbers you have
             return CuOutcome(text)
+        if not last:
+            nowhere = r.target is None and call.name == "click" and _by_point(call)
+            return await self._refused_with_glance(text, point=r.point if nowhere else None)
         aim = f"'{label_of(r)}'" if r.target is not None else _aim_words(call)
         return await self._stuck(MISS_NOTE.format(aim=aim, host=r.host or "this page"), text)
 
@@ -765,14 +767,6 @@ class ComputerUse(ActCards, DesktopActs, ApprovedRerun, PageReading, CheckedTypi
             "type": "computer_pointer", "bot_id": self._run.bot_id, "x": x, "y": y, "kind": kind,
         })
 
-    async def _refused_with_glance(self, why: str) -> CuOutcome:
-        """A number that no longer names its control (owner, 2026-12-01, "smooth like Grok"): the refusal carries
-        the page as it is now, numbered again, so the next step acts on a current view without a look of its own."""
-        seen = await glance(self._desk.page(), _NoTyped(self.state.expect))
-        self.state = loop.after_glance(self.state)
-        self._image, self._marks = None, seen.marks
-        return CuOutcome(f"{why}\n{GLANCE_TEXT}\n{seen.text}", block=seen.block, url=seen.url, looked=True)
-
     async def _result(self, r: ActResolution, call: ToolCallRequested, *, with_glance: bool = True) -> str:
         word = await self._ready()
         guards = self._desk.guards() if hasattr(self._desk, "guards") else None
@@ -788,7 +782,7 @@ class ComputerUse(ActCards, DesktopActs, ApprovedRerun, PageReading, CheckedTypi
             parts.append(CHECK_TEXT)
         if not with_glance:                  # a card's re-run: its line goes under the card, never page text
             return " ".join([*parts, "Look to check what you expected."])
-        seen = await glance(self._desk.page(), _NoTyped(self.state.expect))
+        seen = await glance(self._desk.page(), NoTyped(self.state.expect))
         self.state = loop.after_glance(self.state)
         self._image, self._marks = None, seen.marks       # the last picture is stale now; the numbers are new
         self._glanced = CuOutcome(seen.text, block=seen.block, url=seen.url, looked=True)

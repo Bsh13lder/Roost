@@ -84,7 +84,7 @@ _TMPFS_TMP = "/tmp:rw,size=512m"
 _TMPFS_HOME = f"/home/desk:rw,size=64m,uid={_CONTAINER_UID},gid={_CONTAINER_GID}"
 # W6: the container spec; a container an older one made is made again on its next start.
 _SPEC_LABEL = "app.roost.spec"
-_SPEC = "8"              # 8: the clean-up keeps a shared ssh connection (2026-12-17); 7: the SSH brake and server list (2026-12-17); 6: the image has ssh through the egress proxy (2026-12-11); 5: the Claude volume
+_SPEC = "9"              # 9: PDF, Word and Excel tools and fonts (2026-12-25); 8: the clean-up keeps a shared ssh connection (2026-12-17); 7: the SSH brake and server list (2026-12-17); 6: the image has ssh through the egress proxy (2026-12-11); 5: the Claude volume
 _REAP_LEFTOVERS = 3       # roost-job reap's exit code when a process outside the kept sessions survived
 _LABEL_KEY = "app.roost.bot"
 # Internet in the workspace (A4, 2026-10-23): on the bot's own internal network, out only through roost-egress.

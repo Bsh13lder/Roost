@@ -14,6 +14,7 @@ from roost.constants.media import BOT_FILES_PROMPT_MAX, CHAT_FILES_PROMPT_MAX
 CU_TOOLS: Final = ("look", "wait_ready", "scroll", "click", "type", "press_key", "open_app",
                    "list_tabs", "switch_tab", "close_tab",      # these three: B1, 2026-10-23
                    "read_text", "read_pdf",                     # fast pages, 2026-10-26
+                   "hear_voice",                                # owner, 2026-12-26: a voice message on a page
                    "use_saved_login",                           # owner, 2026-11-05: the browser's saved login
                    "use_vault_password",                        # owner, 2026-11-08: Vault: passwords, on your Yes
                    "use_certificate",                           # owner, 2026-12-03: Vault: certificates, on your Yes
@@ -45,6 +46,12 @@ CU_PDF_PAGES_MAX: Final = 50                     # read_pdf: pages read from one
 CU_PDF_PARSE_TIMEOUT_S: Final = 20.0             # read_pdf: how long reading one PDF may take
 CU_FETCH_CHUNK_BYTES: Final = 1_000_000          # read_pdf: bytes per IO.read from the browser's stream
 CU_BLOB_B64_CHUNK: Final = 0x8000                # read_pdf: bytes per String.fromCharCode run when a blob: PDF is base64'd in the page
+CU_HEAR_RATE: Final = 16_000                     # hear_voice: samples per second the page hands over
+CU_HEAR_MAX_S: Final = 300                       # hear_voice: how much of one voice message is heard
+CU_HEAR_FILE_MAX_BYTES: Final = 5_000_000        # hear_voice: the largest sound file the page may decode
+CU_HEAR_START_POLL_S: Final = 0.25               # hear_voice: how often the page is asked what plays
+CU_HEAR_START_POLLS: Final = 40                  # hear_voice: about 10 s for a message to load and start
+CU_PLAY_WORDS: Final = frozenset({"play", "listen", "reproducir", "escuchar"})   # a play button's own words
 # Owner, 2026-11-03: longer work on the screen (was 60 looks, 40 acts, 90 steps, 1200 s, 2 tries).
 CU_MAX_LOOKS_PER_RUN: Final = 200
 CU_MAX_ACTS_PER_RUN: Final = 120

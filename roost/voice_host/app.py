@@ -10,7 +10,9 @@ warming takes both. Nothing heard or said is logged: ``roost.voice.timing`` keep
   its words
 - ``POST /warm`` → ``{"ok": true}`` once both models are loaded (a call is about to start)
 - ``POST /speak`` — ``{"text", "speaker", "tone"}`` → ``audio/wav``; the tone's words come from ``TONES``, never
-  from the request."""
+  from the request
+- ``POST /speak-stream`` — the same body → the part in pieces while it is made (``roost/voice/pieces.py``'s frames;
+  no end frame when the model stopped part way)."""
 
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ import time
 from collections.abc import AsyncIterator
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from roost.desk.signing import NonceCache, verify
@@ -28,6 +31,7 @@ from roost.voice.constants import SPEAKER_IDS, TONES, VOICE_PART_CHARS_MAX
 from roost.voice.envelope import EnvelopeError, HearHint, unpack_hear
 from roost.voice.wav import WavError, WavInfo, read_wav
 from roost.voice_host.engine import Engine
+from roost.voice_host.stream import PieceJob
 
 logger = logging.getLogger(__name__)
 TIMING_LOGGER = "roost.voice.timing"
@@ -35,6 +39,8 @@ timing = logging.getLogger(TIMING_LOGGER)
 
 _UNSIGNED = "missing or invalid request signature"
 _IDLE_CHECK_S = 30.0
+_BAD_SPEAK = "Give text, a listed speaker and a listed tone."
+_SPEAK_FAILED = "The voice could not be made."
 
 
 class SpeakIn(BaseModel):
@@ -69,6 +75,13 @@ async def _signed(request: Request) -> bytes:
 
 
 Signed = Depends(_signed)
+
+
+def _speak_in(body: bytes) -> SpeakIn:
+    try:
+        return SpeakIn.model_validate_json(body)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=_BAD_SPEAK) from exc
 
 
 async def _unload_loop(app: FastAPI) -> None:
@@ -145,13 +158,26 @@ def _add_routes(app: FastAPI, engine: Engine) -> None:
 
     @app.post("/speak")
     async def speak(body: bytes = Signed) -> Response:
-        try:
-            wanted = SpeakIn.model_validate_json(body)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail="Give text, a listed speaker and a listed tone.") from exc
+        wanted = _speak_in(body)
         started = time.monotonic()
         async with app.state.speak_job:
             audio = await asyncio.to_thread(engine.speak, wanted.text, wanted.speaker, TONES[wanted.tone].instruct)
         timing.info("voice: spoke %d chars in %.1f s (%d bytes)", len(wanted.text), time.monotonic() - started,
                     len(audio))
         return Response(content=audio, media_type="audio/wav")
+
+    @app.post("/speak-stream")
+    async def speak_stream(body: bytes = Signed) -> StreamingResponse:
+        wanted = _speak_in(body)
+        job = PieceJob(lambda: engine.speak_stream(wanted.text, wanted.speaker, TONES[wanted.tone].instruct),
+                       app.state.speak_job)
+        try:
+            first = await job.first()
+        except asyncio.CancelledError:
+            job.stop()
+            raise
+        except Exception as exc:
+            logger.warning("voice: a part could not be made: %s", type(exc).__name__)
+            raise HTTPException(status_code=500, detail=_SPEAK_FAILED) from exc
+        timing.info("voice: first sound of %d chars in %.2f s", len(wanted.text), job.first_s or 0.0)
+        return StreamingResponse(job.frames(first), media_type="application/octet-stream")

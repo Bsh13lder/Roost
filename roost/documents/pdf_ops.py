@@ -187,9 +187,8 @@ _FONT_CODEC = "cp1252"
 _GREEK_MU, _MICRO = "\u03bc", "\u00b5"      # "10 μm" is often typed with the Greek letter; the fonts have the sign
 NO_LETTERS_TEXT = (
     "this PDF maker can't draw some of these letters (it has only the Western European alphabet), so they would come "
-    "out as black boxes. Make the PDF in your workspace instead: run_program with reportlab and a font that has these "
-    "letters, such as Noto Sans, then send_file it. If those can't be downloaded there, ask the user to turn on Internet "
-    "in the workspace on your Computer page."
+    "out as black boxes. Make the PDF in your workspace instead: write the page as HTML, run_program "
+    "weasyprint page.html file.pdf (it has Georgian, Cyrillic and Greek letters, no download), then send_file it."
 )
 
 

@@ -17,6 +17,10 @@ import 'dart:typed_data';
 const endpointerFrameMs = 20;
 const endpointerPreRollMs = 300;
 const endpointerEndSilenceMs = 700;
+
+/// Quiet this long may be the end: what was said so far can be heard now,
+/// while the turn may still go on (faster calls F2).
+const endpointerEarlyPauseMs = 300;
 const endpointerStartMs = 120;
 const endpointerMinSpeechMs = 350;
 const endpointerMaxMs = 30000;
@@ -37,6 +41,9 @@ const _levelHighDb = -20.0;
 /// The sliding window a start is judged in: the loud time plus a little.
 const _windowSlackMs = 80;
 
+/// What was said up to a pause, and which pause it was.
+typedef EarlyTurn = ({int id, Uint8List pcm});
+
 class Endpointer {
   Endpointer({this.maxMs = endpointerMaxMs});
 
@@ -53,6 +60,9 @@ class Endpointer {
   int _quietMs = 0;
   int _speechMs = 0;
   double _level = 0;
+  int _pauseId = 0;
+  bool _pauseTaken = false;
+  bool _pauseStands = false;
 
   /// True from the start of a turn until the utterance ends.
   bool get speaking => _speaking;
@@ -78,7 +88,27 @@ class Endpointer {
       ? max(endpointerGuardMinDb, _floorDb + endpointerGuardOverFloorDb)
       : max(endpointerMinDb, _floorDb + endpointerEndOverFloorDb);
 
+  /// What was said so far, once per pause; null when there is no pause, or
+  /// what was said is too short to be words.
+  EarlyTurn? takePause() {
+    if (!_speaking || _pauseTaken || _quietMs < endpointerEarlyPauseMs || _voicedMs < endpointerMinSpeechMs) {
+      return null;
+    }
+    _pauseTaken = true;
+    _pauseStands = true;
+    return (id: ++_pauseId, pcm: _speech.toBytes());
+  }
+
+  /// True while pause [id] still stands: nothing was said since it.
+  bool holds(int id) => _pauseStands && id == _pauseId;
+
+  void _talkOn() {
+    _pauseTaken = false;
+    _pauseStands = false;
+  }
+
   void reset() {
+    _talkOn();
     _recent.clear();
     _recentLoud.clear();
     _speech.clear();
@@ -124,6 +154,7 @@ class Endpointer {
     if (db > _endThreshold) {
       _voicedMs += endpointerFrameMs;
       _quietMs = 0;
+      _talkOn();
     } else {
       _quietMs += endpointerFrameMs;
     }
@@ -142,6 +173,7 @@ class Endpointer {
     }
     if (!_loudEnoughToStart()) return null;
     _speaking = true;
+    _talkOn();
     for (final f in _recent) {
       _speech.add(f);
     }

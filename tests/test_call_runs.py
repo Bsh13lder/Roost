@@ -12,7 +12,7 @@ from roost.bots.status import ActivityBoard
 from roost.config import load_config
 from roost.db.connection import init_db
 from roost.gateway.auth import register_user
-from roost.llm.registry import CALL_MODEL, DEFAULT_BOT_MODEL
+from roost.llm.registry import CALL_EFFORT, CALL_MODEL, DEFAULT_BOT_MODEL, OPUS
 from roost.llm.scripted import ScriptedModel
 from roost.talk.chat_feel import FIRST_LINE_RULE
 from roost.talk.runner import TurnRunner
@@ -68,6 +68,22 @@ async def test_a_call_turn_starts_at_once_and_speaks_with_the_call_model(world):
     request = rig.model.requests[0]
     assert request.model == CALL_MODEL
     assert voice_section() in request.system and FIRST_LINE_RULE not in request.system
+
+
+async def test_a_call_turn_thinks_less_whatever_the_bots_effort_in_the_chat(world):
+    cfg, user_id, bot = world
+    calls = CallRegistry()
+    rig = _rig(cfg, calls)
+    await rig.bots.set_model(user_id, bot.id, OPUS.id, "max")
+    thread = await rig.talk.create_thread(user_id, bot.id)
+    await send(rig, user_id, bot.id, thread.id, "typed")
+    await wait_idle(rig.runner)
+    calls.beat(user_id, thread.id, bot.id)
+    await send(rig, user_id, bot.id, thread.id, "spoken")
+    await wait_idle(rig.runner)
+    typed, spoken = rig.model.requests[0], rig.model.requests[-1]
+    assert (typed.model, typed.effort) == (OPUS.id, "max")
+    assert (spoken.model, spoken.effort) == (OPUS.id, CALL_EFFORT) and CALL_EFFORT == "low"
 
 
 async def test_a_typed_turn_still_waits_for_the_debounce_and_keeps_the_chat_rules(world):

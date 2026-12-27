@@ -60,7 +60,7 @@ class CallDone:
     ran: bool = False
 
 
-_MARKED_REASONS: frozenset[str] = frozenset({"routine_review", "owner_chat_review"})
+_MARKED_REASONS: frozenset[str] = frozenset({"routine_review", "owner_chat_review", "agreed_work"})
 
 
 def ran_mark(verdict: Verdict, text: str) -> str:

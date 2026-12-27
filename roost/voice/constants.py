@@ -108,6 +108,10 @@ VOICE_LANGUAGES: Final = (
     Language("tr", "Turkish", "Turkish"),
     Language("vi", "Vietnamese", "Vietnamese"),
 )
+# Georgian has a hearing model of its own (owner, 2026-12-26): only hear_voice asks for it, so the picker for your own
+# voice does not list it. On 20 public recordings it wrote 3.5% of letters wrong, numbers apart (they are often wrong).
+GEORGIAN: Final = "Georgian"
+HEAR_LANGUAGE_BY_NAME: Final = {name.casefold(): name for name in (*(lang.asr for lang in VOICE_LANGUAGES), GEORGIAN)}
 VOICE_LANGUAGE_IDS: Final = frozenset(lang.id for lang in VOICE_LANGUAGES)
 VOICE_LANGUAGE_BY_ID: Final = {lang.id: lang for lang in VOICE_LANGUAGES}
 VOICE_LANGUAGE_AUTO_NAME: Final = "Auto-detect"
@@ -131,12 +135,23 @@ VOICE_HEAR_MODEL: Final = "mlx-community/Qwen3-ASR-0.6B-8bit"
 VOICE_HEAR_REVISION: Final = "89e96d92ba34aca20b3e29fb10cc284097d1219f"
 VOICE_SPEAK_MODEL: Final = "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit"
 VOICE_SPEAK_REVISION: Final = "049ef77fe8816b536193c0c25f9a214d17921282"
+VOICE_GEORGIAN_MODEL: Final = "tabluka90/georgian-whisper-medium-MEI"   # Apache-2.0, about 3 GB, loaded when asked
+VOICE_GEORGIAN_REVISION: Final = "ea27afb3686499a052b21a18d3b076f264998af6"
+VOICE_GEORGIAN_FILES: Final = ("*.json", "*.safetensors", "*.txt")   # the model alone, never the repo's scripts
+VOICE_GEORGIAN_CODE: Final = "ka"
+VOICE_GEORGIAN_PIECE_S: Final = 16.0     # longer loses the end; shorter made it invent sentences (measured)
+VOICE_GEORGIAN_TOKENS: Final = 440       # Georgian takes several tokens a letter; the library's 224 cut sentences short
+VOICE_GEORGIAN_TAIL_S: Final = 0.3       # words timed from this close to the sound's end on were never said
+VOICE_GEORGIAN_IDLE_UNLOAD_S: Final = 300.0   # it is large and rarely used, so it leaves memory soon
+VOICE_CUT_WINDOW_S: Final = 0.2          # cuts.py: the quiet moment looked for
+VOICE_CUT_FROM_SHARE: Final = 0.6        # cuts.py: a piece is at least this much of its longest
+VOICE_EAR_PIECE_S: Final = 32.0          # hear_voice: one request's sound, so a call's hearing never waits long
 VOICE_IDLE_UNLOAD_S: Final = 1800.0     # a model not used for this long leaves memory
 VOICE_SERVICE_TIMEOUT_S: Final = 180.0  # the gateway's wait; a first use loads a model
 VOICE_HEAR_TIMEOUT_S: Final = 30.0      # the gateway's wait for a transcript once the service is warm
 VOICE_HEALTH_TIMEOUT_S: Final = 3.0
 VOICE_HEALTH_CACHE_S: Final = 30.0
-VOICE_CACHE_PARTS: Final = 48           # spoken parts and fixed lines the gateway keeps in memory for a replay
+VOICE_CACHE_PARTS: Final = 160          # spoken parts and fixed lines the gateway keeps in memory for a replay
 VOICE_SECRET_FILE: Final = "voice.secret"
 VOICE_MODES: Final = ("service", "fake")   # ROOST_VOICE: the Mac's voice service, or FakeVoice (tests, E2E)
 
@@ -156,6 +171,15 @@ VOICE_TRACK_KEEP_S: Final = 600.0       # a reply's speak-ahead track is dropped
 VOICE_FIRST_PART_CHARS_MAX: Final = 120
 VOICE_FIRST_PART_CUTS: Final = ",;:"
 VOICE_LIVE_TYPE: Final = "speech_ready"
+# Faster calls (2026-12-25): a part is sent while it is made, as pieces cut where the voice is quiet.
+VOICE_LIVE_CACHE_PREFIX: Final = "live:"            # a call's pieces never share a key with Read aloud's parts
+VOICE_STREAM_EVERY_S: Final = 0.32                 # how much sound the speaking model hands over at a time
+VOICE_PIECE_MIN_S: Final = (0.5, 1.5, 3.0)         # the least length of the 1st, the 2nd and every later piece
+VOICE_PIECE_MAX_S: Final = 5.0                     # past this a plain dip between two sounds is quiet enough
+VOICE_PIECE_WINDOW_MS: Final = 40                  # a cut's quiet window
+VOICE_PIECE_QUIET_RMS: Final = 330.0               # 16-bit samples, about -40 dBFS
+VOICE_PIECE_DIP_RATIO: Final = 0.2                 # a dip: this much of the run's own loudness, or less
+VOICE_STREAM_FALLBACK_S: Final = 300.0             # an old voice service with no /speak-stream: /speak for this long
 # The fixed spoken lines a call plays in the bot's voice (never user words), by key.
 VOICE_LINES: Final = {
     "greeting": "Hi, I'm listening.",

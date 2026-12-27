@@ -6,6 +6,9 @@
 # docs/plans/2026-11-15-roost-workspace-2.md): the bot can build software
 # here, so the usual dev tools are baked in; what it installs with pip or
 # npm lands under /workspace/.home (the keeper's exec env), never in here.
+# Files (owner, 2026-12-25): weasyprint, reportlab, python-docx, openpyxl and
+# fonts with Georgian, Cyrillic and Greek, so a bot makes a PDF, Word or Excel
+# file in any of them without internet.
 #
 # Built with ``make workspace-image`` (never ``docker build`` by hand —
 # that target runs the disk guard first).
@@ -38,6 +41,15 @@ RUN apt-get update \
         openssh-client \
         rsync \
         netcat-openbsd \
+        weasyprint \
+        python3-reportlab \
+        python3-docx \
+        python3-openpyxl \
+        python3-pil \
+        python3-pypdf \
+        fontconfig \
+        fonts-dejavu-core \
+        fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 
 # W5: the keeper's background jobs and its clean-up after every command.

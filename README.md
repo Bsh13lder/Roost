@@ -13,7 +13,7 @@ with a login from your Vault, watch a page for you, write and test a small tool,
 and report back. In your own chat a bot does what you ask; paying, and any button Roost can't read, stops for your
 **Allow** or a check against your own words.
 
-> **Status: public beta, version 2.0.0-beta.7.** Its author uses Roost every day, but it is young. Expect rough
+> **Status: public beta, version 2.0.0-beta.8.** Its author uses Roost every day, but it is young. Expect rough
 > edges, read the [limits](#known-limits) below, and please open an issue when something breaks.
 
 ![Chat with a bot](docs/screenshots/chat.png)
@@ -92,7 +92,7 @@ word stops on a card in the chat.
 - **Pictures.** Send a photo or screenshot in the chat; a bot can send you a screenshot of its screen.
 - **Files, both ways.** Send a bot PDFs, Word, Excel or text files from the web or from any app on your phone (Share →
   Roost), and it reads them. Ask "get that file and send it to me" and it downloads one file from a link into the
-  chat; it can send you a PDF or another file it made, attach a file from the chat to a site's upload box, or save
+  chat; it can send you a PDF, Word or Excel file it made, attach a file from the chat to a site's upload box, or save
   one you sent or it fetched into a shared folder (Proton Drive and Dropbox folders work too).
 - **Gmail and Google Drive.** Connect your own Google account (with your own Google app, so no one else is in
   between): bots search and read mail, label, archive and mark it with Undo, draft replies, and read and save Drive
@@ -103,6 +103,8 @@ word stops on a card in the chat.
 
 - **Routines.** A name, instructions and times ("weekdays at 08:00"). The bot runs it on schedule and sends a
   **Report** to your chat; reply to a Report to tell the bot what to do next.
+- **Agree on a job once.** "Answer whoever writes about the flat, but ask me before a price": the bot writes what you
+  agreed down as a routine and follows it. You can read, change, pause or delete it.
 - **Watchers.** A routine can watch a page and run only when the part you care about changes, and it finishes by
   itself when the job is done.
 - **A smart reviewer.** While nobody is watching, a change the routine did not clearly ask for is skipped and kept,
@@ -137,6 +139,9 @@ word stops on a card in the chat.
 - **Talk and listen**, with speech models that run on the Mac itself (Qwen3-ASR and Qwen3-TTS), not in a cloud.
 - It hears your bots' names, your sites and your places right, and **Correct what I say** tidies a spoken message
   before it's sent.
+- **Calls with a bot.** Its voice starts while the rest of the answer is still being made.
+- **Voice messages.** A bot can listen to a voice message on a page, such as WhatsApp's, and read its words. Georgian
+  needs a one-time 3 GB download. Bots can't answer calls on WhatsApp.
 
 | | |
 |---|---|

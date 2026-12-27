@@ -5,12 +5,12 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Generic, Protocol, TypeVar
 
 from roost.voice.envelope import HearHint
-from roost.voice.wav import WavInfo, encode_wav
+from roost.voice.wav import WavInfo, encode_wav, read_wav
 
 T = TypeVar("T")
 
@@ -21,6 +21,8 @@ class Engine(Protocol):
     def hear(self, recording: WavInfo, hint: HearHint) -> str: ...
 
     def speak(self, text: str, speaker: str, instruct: str | None) -> bytes: ...
+
+    def speak_stream(self, text: str, speaker: str, instruct: str | None) -> Iterator[tuple[int, bytes]]: ...
 
     def warm(self) -> None: ...
 
@@ -88,6 +90,10 @@ class FakeEngine:
         self.spoken.append((text, speaker, instruct))
         frames = max(1, int(len(text) * _FAKE_SECONDS_PER_CHAR * _FAKE_RATE))
         return encode_wav(b"\x00\x00" * frames, _FAKE_RATE)
+
+    def speak_stream(self, text: str, speaker: str, instruct: str | None) -> Iterator[tuple[int, bytes]]:
+        sound = read_wav(self.speak(text, speaker, instruct))
+        yield sound.rate, sound.data
 
     def warm(self) -> None:
         self.warmed += 1

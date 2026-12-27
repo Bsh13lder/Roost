@@ -215,3 +215,12 @@ def test_the_chat_list_says_a_line_in_words():
         "Ran: ls · timed out")
     assert activity_line(json.dumps({"op": "write", "path": "a.py"})) == "Wrote a.py"
     assert activity_line("garbage") == "Ran a program"
+
+
+def test_run_program_says_how_to_make_a_pdf():
+    # Owner, 2026-12-25: a bot spent minutes looking for a PDF tool its workspace did not have.
+    from roost.programs.tool_specs import run_program_spec
+
+    for internet in (False, True):
+        words = run_program_spec(internet).description
+        assert "weasyprint page.html file.pdf" in words and "send_file" in words and "Georgian" in words

@@ -62,3 +62,11 @@ def test_the_proxy_helper_uses_the_workspace_proxy_and_says_so_without_internet(
     assert text.startswith("#!/bin/sh\n")
     assert 'exec nc -X connect -x "$proxy" "$host" "$2"' in text and 'host="$1"' in text
     assert "Internet in the workspace" in text
+
+
+def test_the_image_can_make_pdf_word_and_excel_files_in_georgian_too_without_internet():
+    # Owner, 2026-12-25: a bot had no PDF tool and no font at all, so it could not make a Georgian PDF.
+    text = DOCKERFILE.read_text()
+    for package in ("weasyprint", "python3-reportlab", "python3-docx", "python3-openpyxl", "python3-pil",
+                    "python3-pypdf", "fontconfig", "fonts-dejavu-core", "fonts-liberation"):
+        assert f"        {package} \\" in text

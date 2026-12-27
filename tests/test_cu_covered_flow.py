@@ -124,7 +124,7 @@ async def test_another_control_right_after_a_covered_click_still_looks_first(rig
     await step(cu, "look")
     await step(cu, "click", target={"text": "Fecha de ida"}, expect="the calendar opens")
     refused = await step(cu, "click", target={"text": "Aceptar todo y pagar"}, expect="x")
-    assert refused.text == LOOK_FIRST_TEXT and rig.page.state_name == "covered"
+    assert refused.text.startswith(LOOK_FIRST_TEXT) and rig.page.state_name == "covered"
     assert [verb for verb, _, _ in rig.desk.inputs] == []
 
 

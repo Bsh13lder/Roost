@@ -78,7 +78,8 @@ Source: https://github.com/novnc/noVNC. Its bundled pako is MIT.
   only as the Computer tab's own lazy chunk. Its bundled **pako** (MIT) comes with it.
 - **The seccomp profile** (Apache-2.0): `roost/keeper/seccomp/chromium.json`, adapted from moby/profiles
   `seccomp/default.json` (Copyright Docker, Inc. / the Moby authors) at the commit the C0 spike used, with five
-  syscalls allowed (`clone`, `clone3`, `unshare`, `setns`, `chroot`) so Chromium's own sandbox can start.
+  syscalls allowed (`clone`, `clone3`, `unshare`, `setns`, `chroot`) so Chromium's own sandbox can start. The unmodified
+  original is kept for the tests as `tests/fixtures/default-seccomp.json`.
 
 Programs in the `roost-computer` image (`docker/computer/Dockerfile`), each a separate, unmodified Debian package
 that Roost starts as its own process and never links:
@@ -97,6 +98,11 @@ that Roost starts as its own process and never links:
 - xdotool and its library libxdo3 (BSD-3-Clause), a separate, unmodified Debian package: `roost-input` runs the
   `xdotool` program for the computer-use loop's clicks, keys and typing (C3), and never links it.
 
+Programs in the `roost-workspace` image that make a bot's files (`docker/workspace/Dockerfile`), each a separate,
+unmodified Debian package that only the bot's own commands run, never linked by Roost: WeasyPrint (BSD-3-Clause; it
+loads the system's Pango, LGPL-2.0+), ReportLab (BSD-3-Clause), python-docx (MIT), openpyxl (MIT), Pillow (HPND), pypdf
+(BSD-3-Clause), fontconfig (MIT-style), DejaVu fonts (Bitstream Vera licence) and Liberation fonts (OFL-1.1).
+
 `roost-egress` (`docker/egress/Dockerfile`) is `python:3.12-slim-bookworm` (PSF and Debian packages) plus Roost's own
 proxy code.
 
@@ -112,3 +118,13 @@ repository or an image (`roost/privacy/model_files.py`, pinned revision and sha2
 - Roost runs it with **ONNX Runtime** (MIT) and **tokenizers** (Apache-2.0). The span processing in
   `roost/privacy/gliner_onnx.py` is Roost's own code, written to match the GLiNER library's (Apache-2.0,
   https://github.com/urchade/GLiNER) span models; no GLiNER code is copied.
+
+## The Georgian hearing model (voice messages)
+
+Downloaded only by `make voice-georgian`, never shipped in the repository or an image (pinned revision in
+`roost/voice/constants.py`), and run with mlx-audio (MIT) on the Mac:
+
+- **tabluka90/georgian-whisper-medium-MEI** (Apache-2.0,
+  https://huggingface.co/tabluka90/georgian-whisper-medium-MEI, revision
+  `ea27afb3686499a052b21a18d3b076f264998af6`), unmodified; trained from OpenAI's Whisper medium
+  (Apache-2.0, https://huggingface.co/openai/whisper-medium).

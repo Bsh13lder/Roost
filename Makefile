@@ -1,7 +1,7 @@
 .PHONY: sync test test-desk test-docker keeper server dev smoke e2e workspace-image computer-image egress-image web web-test
 .PHONY: disk-guard desk-keeper-install desk-keeper-uninstall desk-keeper-status
 .PHONY: up down logs rebuild claude-login claude-status technician-login technician-status deploy mobile-publish
-.PHONY: voice-install voice-update voice-uninstall voice-status
+.PHONY: voice-georgian voice-install voice-update voice-uninstall voice-status
 .PHONY: door-install
 
 sync:
@@ -218,6 +218,11 @@ voice-update:
 	uv build --wheel
 	uv pip install --python $(VOICE_VENV)/bin/python --no-deps --reinstall dist/roost-*.whl
 	launchctl kickstart -k $(KEEPER_DOMAIN)/$(VOICE_LABEL)
+
+# Georgian for hear_voice: a model of its own (about 3 GB), fetched once.
+voice-georgian: disk-guard
+	HF_HOME=$(ROOST_HOME)/voice-models HF_HUB_DISABLE_TELEMETRY=1 $(VOICE_VENV)/bin/python -c \
+		"from roost.voice_host.mlx_engine import georgian_copy; print(georgian_copy(fetch=True))"
 
 voice-install: disk-guard
 	mkdir -p $(ROOST_HOME)/logs $(ROOST_HOME)/data $(ROOST_HOME)/voice-models

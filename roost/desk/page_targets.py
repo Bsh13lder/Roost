@@ -40,6 +40,7 @@ from roost.desk.blob_fetch import read_blob
 from roost.desk import box_text as box
 from roost.desk import file_box
 from roost.desk.page_fetch import fetch_through_browser
+from roost.desk.page_sound import PageSound, read_sound
 from roost.desk.page_text import ax_areas, ax_text
 from roost.desk.ready import LifecycleView, count_busy_marks, read_lifecycle
 
@@ -83,6 +84,7 @@ class PageDriver(Protocol):
     async def link_url(self, node_id: int) -> str: ...
     async def fetch(self, url: str, max_bytes: int) -> bytes: ...
     async def read_blob(self, url: str, max_bytes: int) -> bytes: ...
+    async def play_sound(self, node_id: int, page_url: str) -> PageSound: ...
     async def find(self, text: str, kind: str, nth: int) -> PageTarget | None: ...
     async def node_at(self, x: int, y: int) -> PageTarget | None: ...
     async def focused(self) -> PageTarget | None: ...
@@ -384,7 +386,8 @@ T = TypeVar("T")
 # One driver method's CDP work on a client and the bot's tab session.
 PageCall = Callable[[CdpSender, str], Awaitable[T]]
 # Runs a ``PageCall``. ``KeeperDesk``'s runner re-runs it once on a fresh page when the connection dies mid-method
-# (every driver method is a read or idempotent: Page.bringToFront, DOM.disable, a box's select-all), and backend
+# (every driver method is a read or safe to repeat: Page.bringToFront, DOM.disable, a box's select-all; a second
+# press of play_sound at worst pauses the message, which reads as no sound), and backend
 # node ids outlive a new session.
 PageRunner = Callable[[PageCall[Any]], Awaitable[Any]]
 
@@ -596,6 +599,10 @@ class CdpPageDriver:
     async def read_blob(self, url: str, max_bytes: int) -> bytes:
         """Fast pages: the bytes of a ``blob:`` file, read inside this tab's page (``blob_fetch.py``)."""
         return await self._run(lambda client, sid: read_blob(client, sid, url, max_bytes))
+
+    async def play_sound(self, node_id: int, page_url: str) -> PageSound:
+        """The sound the play button ``node_id`` starts, read inside the page and paused (``page_sound.py``)."""
+        return await self._run(lambda client, sid: read_sound(client, sid, node_id, page_url))
 
     async def find(self, text: str, kind: str, nth: int) -> PageTarget | None:
         matches = [t for t in await self.targets()

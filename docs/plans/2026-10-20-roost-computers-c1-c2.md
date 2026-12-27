@@ -587,7 +587,7 @@ Spike-proven parts (`spikes/computers-c0/`): `debian:bookworm-slim` **pinned by 
 - `test_computer_image_spec.py`: the base is pinned by `@sha256:`; `USER 10002`; no `EXPOSE`; tini is PID 1; no
   `websockify`, `x11vnc`, `xpra` or `kasmvnc` anywhere; `licences.sh` runs in the build; `make computer-image` runs the
   disk guard before `docker build`; the seccomp profile equals Docker's default plus exactly the five syscalls (diff
-  against `spikes/computers-c0/default-seccomp.json`), and has no `SCMP_ACT_ALLOW` default.
+  against `tests/fixtures/default-seccomp.json`), and has no `SCMP_ACT_ALLOW` default.
 - `test_computerd.py` (loads `docker/computer/roost_computerd.py` by path with `importlib.util`):
   `test_xvnc_listens_on_a_unix_socket_only_with_clipboard_out_off`, `test_chromium_keeps_its_sandbox_and_uses_the_proxy`,
   `test_stale_files_cover_the_x_lock_the_sockets_and_singleton`, `test_restart_budget_stops_a_crash_loop`,

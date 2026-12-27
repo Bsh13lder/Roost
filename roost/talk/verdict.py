@@ -36,6 +36,8 @@ Reason = Literal[
     "auto_review",               # Full auto: a button Roost can't read, in your own chat (and the bot's model said safe)
     "checked_create",            # a tainted create_bot in your own chat (and the bot's model said it fits your words)
     "owner_chat_change",         # a tainted change your own chat asked for: records, memories, routines, settings
+    "agreed_work",               # ...a routine's instructions (and the bot's model said you agreed; roost/agreed/)
+    "agreed_unsure",             # ...and it did not: not saved, the bot uses its proposal card
     "owner_chat_act",            # your own chat: only paying asks (2026-11-05): sends, forms, your details, programs
     "send_check",                # your own chat: the bot's own text sent only on your words (2026-12-21, roost/send_check/)
     "routine_review",            # a tainted record change in a routine run (and the bot's model said it fits the routine)

@@ -54,6 +54,8 @@ def test_visible_specs_keep_load_tools_even_when_nothing_is_left_to_load():
     ("recuérdame la tarea de mañana", {"tasks"}),
     ("I spent €12 on coffee", {"money"}),
     ("make a doc of my notes", {"notes"}),
+    ("create a pdf and send it to him", {"notes", "programs"}),
+    ("make me an Excel of it", {"programs"}),
     ("every morning at 8 check the news", {"routines"}),
     ("open upwork.com and sign in", {"computer"}),
     ("hello, how are you?", set()),

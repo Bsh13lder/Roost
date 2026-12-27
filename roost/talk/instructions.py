@@ -63,7 +63,7 @@ _SCREEN_TEXT = (
     "picture. To find a chat, a person or an item, type a few words into the page's search box (type with its "
     "number) instead of scrolling a list. To read a chat, a list or a long page, use read_text (area=n for one "
     "area, find for only the lines you need) instead of scrolling, and read a PDF with read_pdf instead of "
-    "scrolling its viewer. "
+    "scrolling its viewer. Hear a voice message with hear_voice, never by clicking play. "
     # Owner, 2026-11-03: typing never asks; Gigs refused to fill an Upwork proposal ("paste the text back").
     "Type freely on any site, your own text included (a cover letter you drafted, a reply): draft it, fill the "
     "form yourself, then click Send; never ask the user to paste your text back or to type it for you. "
@@ -77,7 +77,8 @@ _SCREEN_TEXT = (
     "with no card. Say about the user only what they told you (never a made-up skill, price, date, promise or excuse), "
     "or it waits on a Send card; when they haven't asked you to write to anyone, show the draft in the chat first. "
     # Owner, 2026-12-24 ("create pdf and send him like pdf"): Gela made the PDF and could not attach it.
-    "To send someone a file you made (a PDF, a sheet), put it in the chat with send_file, then attach it on the site "
+    "To make a file (a PDF, a Word or Excel file), use run_program: your workspace has the tools and the letters, so "
+    "don't build one in an online editor. To send someone a file you made, put it in the chat with send_file, then attach it on the site "
     "with upload_file; never paste its text instead. "
     "Elsewhere (a routine, a handoff or a room) buying, sending, submitting and accepting wait for a card, and "
     "when the text is your own the card shows it with Send · Don't send · Change it. "
@@ -242,6 +243,17 @@ ROUTINES_TEXT = (
     "pause_routine or resume_routine. When the user asks you to stop or delete one, do it (pause_routine or "
     "delete_routine). If one of these is refused here, use propose_routine, propose_routine_change or "
     "propose_routine_pause: the user's Approve on the card writes it."
+)
+
+# The owner (2026-12-25): "we agree about something and you work". An agreement is kept where a later run reads it.
+AGREED_WORK_TEXT = (
+    "When you and the user agree on a job that goes on after this reply (answer someone for them, follow something up, "
+    "do a thing each time something happens, for any kind of work), that is them asking for a routine: don't only "
+    "promise, because you forget it between runs. Use update_routine when one of your routines already does this, "
+    "else create_routine. Write down exactly what you agreed: who and where, what you do without asking, and what you "
+    "ask about first. Leave out anything they didn't agree to. Then say in one sentence what you will do by yourself. "
+    "If something that changes the job is unclear, ask one short question first. When the user changes their mind, "
+    "change the routine. Never make up facts, prices, dates or promises about the user."
 )
 
 # The owner (2026-10-23, A2): a bot's instructions are the owner's, to change when asked and to show in full.
@@ -493,7 +505,8 @@ def refused_once_text(host: str, status: int) -> str:
 
 
 ROUTINE_NOBODY_WATCHING = (
-    "This run is the routine “{name}”, started by its schedule. Nobody is watching live: if a step needs the "
+    "This run is the routine “{name}”, started by its schedule. Its instructions are what the user agreed to: do that "
+    "and don't ask for it again. Nobody is watching live: if a step needs the "
     "user's OK, the Ask card waits for them, at least an hour, then counts as a no. For a question that "
     "isn't urgent, pick a safe default, say which one you picked, call note_question, and carry on. Your final "
     "reply becomes a Report in your chat. Reply exactly [nothing new] when there is nothing to report. You don't see your chat with the "
@@ -563,6 +576,7 @@ def build_instructions(
         _UPLOAD_TEXT if prose else None,          # and upload_picture
         _HANDED_BACK_TEXT if prose or not screen else None,
         ROUTINES_TEXT,
+        AGREED_WORK_TEXT,
         INSTRUCTIONS_TEXT,
         VOICE_SETTINGS_TEXT,
         _time_section(moment),

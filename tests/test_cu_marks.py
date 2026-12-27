@@ -107,7 +107,7 @@ async def test_a_click_by_number_lands_on_that_control(rig):
 
 async def test_a_number_before_any_look_is_refused(rig):
     cu = rig.computer()
-    assert (await step(cu, "click", index=2, expect="jobs")).text == LOOK_FIRST_TEXT
+    assert (await step(cu, "click", index=2, expect="jobs")).text.startswith(LOOK_FIRST_TEXT)
     assert rig.desk.inputs == ()
 
 
@@ -190,4 +190,4 @@ async def test_a_focus_click_that_does_not_land_types_nothing_and_asks_for_a_loo
     monkeypatch.setattr(rig.page, "focused", nothing_focused)
     done = await step(cu, "type", index=1, text="blue wool socks size 42", source={"from": "message"}, expect="x")
     assert done.text == FOCUS_MOVED_TEXT and rig.desk._screen_page.pasted_lengths == ()
-    assert (await step(cu, "click", index=2, expect="jobs")).text == LOOK_FIRST_TEXT
+    assert (await step(cu, "click", index=2, expect="jobs")).text.startswith(LOOK_FIRST_TEXT)

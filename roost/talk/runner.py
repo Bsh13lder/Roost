@@ -97,6 +97,7 @@ from roost.usage.store import TokenUsageStore
 from roost.voice.calls import CallRegistry
 from roost.voice.tasks import TrackedTasks
 from roost.work.models import ClaimedBatch, HandoffResult, RunOutcome, WorkDraft, WorkItem, WorkKind
+from roost.voice.ears import Ears
 from roost.work.queue import WorkQueue
 from roost.work.runs import RunLog, madrid_today, seconds_until_madrid_midnight
 
@@ -145,7 +146,7 @@ class TurnRunner(StopFlow):
         signin: SignInService | None = None, calls: CallRegistry | None = None,
         lessons: LessonService | None = None, lesson_signals: LessonSignals | None = None,
         token_usage: UsageRecorder | None = None, watch: WatchChecker | None = None,
-        certs: CertRemoval | None = None,
+        certs: CertRemoval | None = None, ears: Ears | None = None,
     ) -> None:
         # Token usage: every model call of a run (its steps, helpers and worker jobs) is summed for its bot.
         self._token_usage = token_usage if token_usage is not None else TokenUsageStore(config)
@@ -165,7 +166,7 @@ class TurnRunner(StopFlow):
             configured if configured is not None else STEER_DEBOUNCE_SECONDS)
         # C3: one screen loop per computer (app.state.cu_leases), handed to each run with the config.
         self._screen = ScreenKit(config, cu_leases if cu_leases is not None else ComputerUseLease(),
-                                 signals=lesson_signals)
+                                 signals=lesson_signals, ears=ears)
         self._skills = skills           # None: no Skills index in the bot's prompt
         self._signin = signin           # None: no "No, this time" sign-in is cleared after a run
         self._certs = certs             # None: no installed certificate is removed after a run (Vault: certificates)

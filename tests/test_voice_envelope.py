@@ -41,7 +41,7 @@ def test_anything_that_is_not_an_envelope_is_refused(bad):
 
 
 @pytest.mark.parametrize("hint", [
-    {"language": "Georgian"},                                                # not one the model knows
+    {"language": "Klingon"},                                                 # not one the model knows
     {"language": 3},
     {"terms": "WhatsApp"},                                                   # not a list
     {"terms": ["a" * (VOICE_CONTEXT_TERM_CHARS_MAX + 1)]},

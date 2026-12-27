@@ -141,6 +141,7 @@ from roost.gateway.routes.voice_live import voice_live_router
 from roost.gateway.routes.work import work_router
 from roost.voice.calls import CallRegistry
 from roost.voice.client import make_voice
+from roost.voice.ears import Ears
 from roost.voice.context import HearHints
 from roost.voice.correct import SpeechCorrector
 from roost.voice.speak_ahead import SpeakAhead
@@ -479,6 +480,7 @@ def create_app(config: RoostConfig | None = None) -> FastAPI:
         token_usage=app.state.token_usage,
         skills=app.state.skills, signin=app.state.signin, calls=app.state.calls, lessons=app.state.lessons,
         lesson_signals=app.state.lesson_signals, certs=app.state.cert_removal,
+        ears=Ears(app.state.voice, app.state.hear_hints),
     )
     # Speak-ahead: a call reply is spoken sentence by sentence as it streams (roost/voice/speak_ahead.py).
     app.state.speak_ahead = SpeakAhead(

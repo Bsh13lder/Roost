@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from roost.voice.calls import CallRegistry
 from roost.voice.client import FakeVoice
 from roost.voice.constants import VOICE_LIVE_TYPE, VOICE_TRACK_KEEP_S, VoiceSettings
-from roost.voice.speak_ahead import SpeakAhead
+from roost.voice.speak_ahead import SpeakAhead, live_key
 from roost.voice.spoken import SpeechCache
 
 VOICE = VoiceSettings(speaker="serena", tone="calm", speed=1.25, read_aloud=False)
@@ -79,7 +79,7 @@ async def test_parts_are_spoken_as_the_sentences_close_and_the_tail_at_the_end()
                                    ("Book it?", "serena", "calm")]
     assert _ready(events) == [(0, False), (1, False), (2, False), (2, True)]
     assert all(e["thread_id"] == "t1" and e["message_id"] == "m1" for _, e in events.published)
-    assert all(cache.get(("m1", i, "serena", "calm")) is not None for i in range(3))
+    assert all(cache.get(live_key("m1", i, "serena", "calm")) is not None for i in range(3))
     track = ahead.track("m1")
     assert (track.parts_ready, track.done, track.voice) == (3, True, VOICE)
 

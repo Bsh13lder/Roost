@@ -17,6 +17,7 @@ import 'call_live_reply.dart';
 import 'call_mic.dart';
 import 'call_timing.dart';
 import 'call_words.dart';
+import 'early_hearing.dart';
 import 'endpointer.dart';
 
 /// warming: the mic is being opened · listening: the mic is open · hearing:
@@ -101,6 +102,8 @@ class CallController extends ChangeNotifier {
   String? _saying;
   String? _activity;
   Future<void>? _warm;
+  bool _warmed = false;
+  late final EarlyHearing _early = EarlyHearing(_words);
   StreamSubscription<Uint8List>? _sub;
   List<Message> _messages = const [];
   Map<String, String> _streaming = const {};
@@ -175,6 +178,7 @@ class CallController extends ChangeNotifier {
       // Same.
     }
     if (_phase == CallPhase.ended || _phase == CallPhase.off) return;
+    _warmed = true;
     if (_note == warmingNote) _note = null;
     _notify();
     if (_phase == CallPhase.listening) await _sayLine('greeting');
@@ -205,7 +209,9 @@ class CallController extends ChangeNotifier {
       case CallPhase.listening || CallPhase.asking:
         final utterance = _ears.feed(chunk);
         _notify();
-        if (utterance != null) unawaited(_hear(utterance));
+        if (utterance != null) return unawaited(_hear(utterance));
+        final pause = _warmed ? _ears.takePause() : null;
+        if (pause != null) _early.hear(pause);
       case CallPhase.speaking:
         if (!callBargeIn) return;
         final utterance = _ears.feed(chunk);
@@ -239,7 +245,10 @@ class CallController extends ChangeNotifier {
 
   // ── A turn ─────────────────────────────────────────────────────────────
 
+  Future<String> _words(Uint8List pcm) => transcribe(pcm16ToWav(pcm, sampleRate: voiceSampleRate));
+
   Future<void> _hear(Uint8List pcm) async {
+    final early = _early.take(_ears);
     _clearReplyWatch();
     _set(CallPhase.hearing, note: null);
     final warm = _warm;
@@ -247,8 +256,7 @@ class CallController extends ChangeNotifier {
     if (_phase != CallPhase.hearing) return;
     String text;
     try {
-      final wav = pcm16ToWav(pcm, sampleRate: voiceSampleRate);
-      text = (await transcribe(wav).timeout(timing.hearing)).trim();
+      text = (await _heardOr(early, pcm).timeout(timing.hearing)).trim();
     } on ApiException catch (e) {
       return _sayLineThen('say_again', note: e.message);
     } on TimeoutException {
@@ -265,6 +273,9 @@ class CallController extends ChangeNotifier {
     _set(CallPhase.thinking);
     await _send(text);
   }
+
+  /// What your pause already gave, else the turn heard now.
+  Future<String> _heardOr(Future<String?>? early, Uint8List pcm) async => await early ?? await _words(pcm);
 
   Future<void> _send(String text) async {
     SendStatus status;

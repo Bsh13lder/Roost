@@ -32,6 +32,7 @@ from roost.desk.file_box import NOT_FILE_BOX, PUT, box_takes, refusal_word
 from roost.desk.cdp import CdpReplyError
 from roost.desk.page_again import PageUse
 from roost.desk.page_fetch import FetchFailed, FileTooBig
+from roost.desk.page_sound import NoSound, PageSound
 from roost.desk.page_geometry import WindowGeometry, viewport_to_screen
 from roost.desk.page_targets import same_label, shrink_to_probe, visible_part
 from roost.desk.ready import LifecycleView
@@ -82,6 +83,7 @@ class FakeScreenState:
     areas: tuple[FakeArea, ...] = ()
     link_urls: Mapping[str, str] = field(default_factory=dict)
     files: Mapping[str, bytes] = field(default_factory=dict)
+    sounds: Mapping[str, PageSound] = field(default_factory=dict)   # a play button's words -> what it plays
 
 
 class FakeComputerPage:
@@ -104,6 +106,7 @@ class FakeComputerPage:
         self.typed_lengths: tuple[int, ...] = ()
         self.fetched: tuple[str, ...] = ()
         self.blobs_read: tuple[str, ...] = ()
+        self.sounds_played: tuple[int, ...] = ()                 # hear_voice: the play buttons pressed
         self._active = False                 # an input reached it; like Chromium, a same-site page keeps it
         self._clock = self._loaded_at = 0    # the browser's clock ticks on every input; when this page loaded
         self._focused: PageTarget | None = None
@@ -183,6 +186,15 @@ class FakeComputerPage:
         """What the page would read from its ``blob:`` file at ``url`` (``FileTooBig`` past ``max_bytes``)."""
         self.blobs_read = (*self.blobs_read, url)
         return self._file(url, max_bytes)
+
+    async def play_sound(self, node_id: int, page_url: str) -> PageSound:
+        """The sound this state's play button gives; ``NoSound`` for a button that plays nothing."""
+        self.sounds_played = (*self.sounds_played, node_id)
+        target = await self.target_for(node_id)
+        sound = self.state.sounds.get(target.text) if target is not None else None
+        if sound is None:
+            raise NoSound
+        return sound
 
     def _file(self, url: str, max_bytes: int) -> bytes:
         data = self.state.files.get(url)

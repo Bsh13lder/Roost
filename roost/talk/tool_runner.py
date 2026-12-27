@@ -68,7 +68,7 @@ from roost.help.guide import ROOST_HELP, roost_help
 from roost.talk.new_site import PAGE_OPENERS, fresh_site
 from roost.talk.outcome import ToolOutcome
 from roost.talk.page_wrap import escape_tags, host_of, page_result_text, wrap_page  # noqa: F401 (re-exported)
-from roost.talk.owner_chat import OWNER_CHAT_OWN_TOOLS, OWNER_CHAT_REASON
+from roost.talk.owner_chat import OWNER_CHAT_OWN_TOOLS, OWNER_OK_REASONS
 from roost.talk.run_steps import RunSteps
 from roost.talk.steer import RunSteer
 from roost.talk.plain_address import plain_address
@@ -258,7 +258,7 @@ class ToolRunner(CardSteps):
                     files=self._files)   # upload_file numbers from the run's own list
         return ComputerUse(run, desk=desk, gate=gate, events=events, leases=screen.leases, control=control,
                            announce=self._announce, sleep=screen.sleep, signals=screen.signals,
-                           own_sites=self._own_sites)
+                           own_sites=self._own_sites, ears=screen.ears)
 
     def newest_image(self) -> bytes | None:
         """The newest look's picture, for the next model request (only the newest one is ever sent)."""
@@ -337,7 +337,8 @@ class ToolRunner(CardSteps):
             return await self._screen(call)
         verdict = await self._gate.decide(self._user_id, self._bot_id, call.name, call.arguments, self._context(),
                                           owner=self._owner, routine=self._routine_source(call),
-                                          owner_review=self._owner_review_source(call), hidden=self._hidden)
+                                          owner_review=self._owner_review_source(call), hidden=self._hidden,
+                                          agreed=self._agreed_source(call))
         if verdict.decision in ("do", "plan") and await self._resolved_floor(call):
             verdict = replace(verdict, decision="ask")   # the resolved text hits the hard floor: asks in every mode
             if not self._cards_open():
@@ -352,7 +353,7 @@ class ToolRunner(CardSteps):
         label = describe_call(approved)
         await self._set_inflight((*self._inflight, label))
         text = await self._dispatch(approved, checked=verdict.reason == "checked_create",
-                                    owner_ok=verdict.reason == OWNER_CHAT_REASON and call.name in OWNER_CHAT_OWN_TOOLS)
+                                    owner_ok=verdict.reason in OWNER_OK_REASONS and call.name in OWNER_CHAT_OWN_TOOLS)
         # Deliberately not in a ``finally`` (see Night-1): a call cancelled by
         # Stop stays recorded as "interrupted, outcome unknown".
         await self._set_inflight(_without_one(self._inflight, label))

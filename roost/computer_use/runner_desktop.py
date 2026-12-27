@@ -19,7 +19,7 @@ from roost.computer_use import desktop
 from roost.computer_use.cert_use import BROWSER_APP, BROWSER_ONLY_TEXT
 from roost.computer_use import session as loop
 from roost.computer_use.lines import act_line, open_line
-from roost.computer_use.models import ClickIn, LookIn, OpenAppIn, ReadPdfIn, ReadTextIn, ScrollIn, TypeIn, WaitReadyIn
+from roost.computer_use.models import ClickIn, HearVoiceIn, LookIn, OpenAppIn, ReadPdfIn, ReadTextIn, ScrollIn, TypeIn, WaitReadyIn
 from roost.computer_use.outcome import CuOutcome
 from roost.computer_use.scroll import scroll_pieces
 from roost.computer_use.texts import NO_SCREEN_TEXT, READ_DESKTOP_TEXT
@@ -43,7 +43,7 @@ class DesktopActs:
             self.state = loop.after_look(self.state, self._epoch())
             self._image = shot.image
             return CuOutcome(f"{shot.text}\n{SCREENSHOT_SHOWN}", looked=True)
-        if isinstance(args, (ReadTextIn, ReadPdfIn)):
+        if isinstance(args, (ReadTextIn, ReadPdfIn, HearVoiceIn)):
             return CuOutcome(READ_DESKTOP_TEXT)
         if isinstance(args, WaitReadyIn):
             await self._announce(act_line("wait_ready", None, call.arguments))

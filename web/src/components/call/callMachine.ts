@@ -58,6 +58,11 @@ export const INITIAL_CALL_VIEW: CallViewState = {
   phase: "warming", muted: false, level: 0, heard: null, heardId: null, reply: null, note: null, error: null,
 };
 
+interface EarlyHearing {
+  readonly controller: AbortController;
+  readonly words: Promise<string | null>; // null: it failed, hear the turn again
+}
+
 interface Turn {
   readonly id: string; // your message
   readonly sawOnIt: boolean; // the bot has been On it since
@@ -74,6 +79,8 @@ export class CallMachine {
   private view = INITIAL_CALL_VIEW;
   private mic: CallMic | null = null;
   private warm: Promise<boolean> = Promise.resolve(false);
+  private warmed = false;
+  private early: EarlyHearing | null = null; // heard during your pause, before the turn is over
   private turn: Turn | null = null;
   private speakRun = 0; // bumped by every start and stop of the bot's speech
   private stillCount = 0;
@@ -123,6 +130,7 @@ export class CallMachine {
     this.listen();
     this.audioStateChanged(this.mic.audioState());
     const warmed = await this.warm;
+    this.warmed = warmed;
     if (this.closed || this.phase === "failed") return;
     if (this.view.note === WAKING_TEXT) this.set({ note: null });
     if (warmed) await this.say("greeting");
@@ -140,6 +148,8 @@ export class CallMachine {
     return {
       onLevel: (level) => this.meter.push(level),
       onTurn: (wav) => { void this.onTurn(wav); },
+      onPause: (wav) => this.hearEarly(wav),
+      onResume: () => this.dropEarly(),
       onBargeIn: () => this.onBargeIn(),
       onAudioState: (state) => this.audioStateChanged(state),
     };
@@ -149,6 +159,7 @@ export class CallMachine {
     this.closed = true;
     this.beat?.stop();
     [this.hearing, this.thinking, this.still, this.tail].forEach((slot) => slot.clear());
+    this.dropEarly();
     this.mic?.close();
     this.mic = null;
     stopSpeech();
@@ -199,23 +210,39 @@ export class CallMachine {
 
   // ---- Your turn ---------------------------------------------------------------------------------------------------
 
+  // Your pause may be the end of your turn: hear it now, so the words are ready when the turn is over.
+  private hearEarly(wav: Blob): void {
+    if (this.phase !== "listening" || !this.warmed) return;
+    this.dropEarly();
+    const controller = new AbortController();
+    const words = transcribe(wav, controller.signal).then(({ text }) => text.trim()).catch(() => null);
+    this.early = { controller, words };
+  }
+
+  private dropEarly(): void {
+    this.early?.controller.abort();
+    this.early = null;
+  }
+
   private async onTurn(wav: Blob): Promise<void> {
     if (this.phase !== "listening") return;
+    const early = this.early;
+    this.early = null; // this turn's now: the mic going off must not drop it
     this.set({ phase: "hearing", note: null });
     this.setMic("off");
     await this.warm; // a turn heard while the voice wakes waits for it
     if (this.closed || !this.phaseIs("hearing")) return;
-    const words = await this.transcribeWithin(wav);
+    const words = await this.transcribeWithin(wav, early);
     if (words !== null && !this.closed) await this.heard(words);
   }
 
   // The words, or null when the hearing failed and the call already said so.
-  private async transcribeWithin(wav: Blob): Promise<string | null> {
-    const controller = new AbortController();
+  private async transcribeWithin(wav: Blob, early: EarlyHearing | null): Promise<string | null> {
+    const controller = early?.controller ?? new AbortController();
     this.hearing.set(() => controller.abort(), CALL_HEARING_TIMEOUT_MS);
     try {
-      const { text } = await transcribe(wav, controller.signal);
-      return text.trim();
+      const heard = early === null ? null : await early.words;
+      return heard ?? (await transcribe(wav, controller.signal)).text.trim();
     } catch (err) {
       if (this.closed) return null;
       if (controller.signal.aborted) {

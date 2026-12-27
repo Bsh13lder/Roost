@@ -272,7 +272,7 @@ def test_a_pdf_in_letters_the_fonts_lack_is_refused_not_made_unreadable(text):
 
 def test_a_lone_symbol_never_refuses_a_document_and_the_way_out_names_the_switch():
     assert pdf_ops.is_pdf(pdf_ops.generate_from_text("π = 3.14, 10 μm, 5 Ω", "Notes"))
-    assert "Internet in the workspace" in pdf_ops.NO_LETTERS_TEXT
+    assert "weasyprint page.html file.pdf" in pdf_ops.NO_LETTERS_TEXT
 
 
 async def test_make_pdf_from_doc_creates_a_pdf_that_reads_back(cfg, user_id):

@@ -33,7 +33,7 @@ def test_estimate_is_stored_sealed():
     task = c.post("/api/tasks", json={"title": "Paint", "estimate_minutes": 90, "starred": True}, headers=O).json()
     [(starred, estimate)] = _raw(f"SELECT starred, estimate FROM tasks WHERE id = '{task['id']}'")
     assert starred == 1 and estimate.startswith("enc:v2")
-    assert "90" not in estimate
+    assert estimate.rsplit(":", 1)[-1] != "90"      # never "90 not in": random base64 holds those two by chance
     assert c.get("/api/tasks").json()[0]["estimate_minutes"] == 90
 
 

@@ -117,6 +117,13 @@ LIST_FILTER_WORDS: tuple[str, ...] = (
 # Gela, 2026-12-22: WhatsApp's Calls tab opens the list of past calls, so it is browsing. Only the plural list name
 # counts, alone or over the call icon: "Call", "Voice call" or a bare "ic-call" may ring someone and still ask.
 CALL_LIST_WORDS: tuple[str, ...] = ("calls", "llamadas")
+# Owner, 2026-12-26: a voice message's play button only plays it, though its name says "message" (a send word). The
+# whole label must be one of these: "Play and send" still sends.
+PLAY_MESSAGE_WORDS: tuple[str, ...] = (
+    "play voice message", "play voice note", "play message", "play audio", "listen to voice message",
+    "reproducir mensaje de voz", "reproducir nota de voz", "reproducir mensaje", "reproducir audio",
+    "escuchar mensaje de voz", "escuchar nota de voz", "escuchar mensaje", "escuchar audio",
+)
 _ACCOUNT_NOUNS = frozenset({"account", "accounts", "cuenta", "cuentas"})
 
 # Inside a cookie or consent banner these keep you browsing (R4); "Accept all" there still asks.
@@ -187,6 +194,8 @@ _ICON_WORDS = frozenset({"ic", "icon", "btn", "button", "svg"})
 # X) names no action, so the icon's own words decide. It must hold an icon word: a bare "End" is a real word.
 _ICON_PLACES = frozenset({"start", "end", "leading", "trailing", "left", "right"})
 _LIST_FILTER = frozenset(normalise(word) for word in LIST_FILTER_WORDS)
+_PLAY_MESSAGE = frozenset(normalise(word) for word in PLAY_MESSAGE_WORDS)
+_PLAY_ICON = _ICON_WORDS | {"play", "audio", "arrow", "filled", "outline"}    # WhatsApp's "ic-play-arrow-filled"
 _DANGER: frozenset[str] = frozenset({"spend", "delete", "account"})
 _CALL_LIST = frozenset(normalise(word) for word in CALL_LIST_WORDS)
 _CALL_ICON = frozenset({"call", "calls", "phone"})
@@ -418,6 +427,16 @@ def _closes_panel(target: PageTarget) -> bool:
         for words in texts)
 
 
+def _plays_a_message(target: PageTarget) -> bool:
+    """A voice message's play button: its whole name says so and what the page shows on it says nothing else (no
+    words, a play icon's code, or a play label), so a name can't hide "Pay". Never a link, a dialog's button or a
+    form's submit."""
+    if target.is_form_submit or target.in_dialog or target.link_host:
+        return False
+    shown = normalise(target.visible_text)
+    return normalise(target.text) in _PLAY_MESSAGE and (shown in _PLAY_MESSAGE or set(shown.split()) <= _PLAY_ICON)
+
+
 def _views(target: PageTarget) -> bool:
     """A short label that opens something to look at ("Open picture", "Ver foto"), naming no account."""
     words = normalise(target.text).split()
@@ -494,6 +513,8 @@ def _click_class(target: PageTarget) -> CommitClass:
         return _toggle_class(target)
     if _opens_a_list(target):
         return _list_opener_class(target)
+    if _plays_a_message(target):
+        return "browsing"
     found = _words_class(target)
     # a form's submit beside card boxes sends a payment whatever its method: its "Continue" is no sign-in step
     post_submit = target.is_form_submit and (target.form_method == "post" or _card_money(target))

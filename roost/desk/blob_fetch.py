@@ -79,12 +79,13 @@ def _expression(url: str, max_bytes: int) -> str:
     return _EXPRESSION.format(url=json.dumps(url), max_bytes=int(max_bytes), chunk=int(CU_BLOB_B64_CHUNK))
 
 
-async def _isolated_context(client: CdpSender, session_id: str) -> int:
+async def isolated_context(client: CdpSender, session_id: str, name: str = BLOB_WORLD) -> int:
+    """A world of its own in the tab's main frame: the page's script can't redefine anything in it."""
     tree = await client.send("Page.getFrameTree", {}, session_id=session_id)
     frame_id = (((tree.get("result") or {}).get("frameTree") or {}).get("frame") or {}).get("id")
     if not isinstance(frame_id, str) or not frame_id:
         raise FetchFailed(_NO_FRAME)
-    world = await client.send("Page.createIsolatedWorld", {"frameId": frame_id, "worldName": BLOB_WORLD},
+    world = await client.send("Page.createIsolatedWorld", {"frameId": frame_id, "worldName": name},
                               session_id=session_id)
     context_id = (world.get("result") or {}).get("executionContextId")
     if not isinstance(context_id, int):
@@ -122,7 +123,7 @@ async def read_blob(client: CdpSender, session_id: str, url: str, max_bytes: int
     if not blob_origin(url):
         raise FetchFailed(_NOT_A_BLOB)
     try:
-        context_id = await _isolated_context(client, session_id)
+        context_id = await isolated_context(client, session_id)
         reply = await client.send("Runtime.evaluate", {
             "expression": _expression(url, max_bytes), "contextId": context_id,
             "awaitPromise": True, "returnByValue": True,

@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "docker" / "computer"
 DOCKERFILE = (DIR / "Dockerfile").read_text()
-SPIKE = ROOT / "spikes" / "computers-c0"
+FIXTURES = ROOT / "tests" / "fixtures"
 FIVE = {"clone", "clone3", "unshare", "setns", "chroot"}
 
 
@@ -147,7 +147,7 @@ def _profile() -> dict:
 
 
 def test_the_seccomp_profile_is_dockers_default_plus_exactly_five_syscalls():
-    default = json.loads((SPIKE / "default-seccomp.json").read_text())
+    default = json.loads((FIXTURES / "default-seccomp.json").read_text())
     ours = _profile()
     assert ours["defaultAction"] != "SCMP_ACT_ALLOW"
     assert ours["defaultAction"] == default["defaultAction"]

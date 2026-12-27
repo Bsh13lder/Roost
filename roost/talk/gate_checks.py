@@ -1,5 +1,6 @@
-"""``GateChecks`` — the model checks behind the gate's seven guarded reasons (``standing_ok``, ``owner_words``,
-``buy_on_word``, ``auto_review``, ``checked_create``, ``routine_review``, ``owner_chat_review``, ``send_check``): the lazily built guards, the ``_checked_*`` wrappers that fail
+"""``GateChecks`` — the model checks behind the gate's guarded reasons (``standing_ok``, ``owner_words``,
+``buy_on_word``, ``auto_review``, ``checked_create``, ``routine_review``, ``owner_chat_review``, ``send_check``,
+``agreed_work``): the lazily built guards, the ``_checked_*`` wrappers that fail
 closed, and ``route``, which sends a pure verdict to the guard its reason names. Moved out of ``roost/talk/gate.py``
 unchanged (smart reviewer 2, task 1)."""
 
@@ -9,6 +10,7 @@ import logging
 from dataclasses import replace
 from typing import Any, Mapping
 
+from roost.agreed.guard import AgreedGuard, AgreedSource, unsure as agreed_unsure
 from roost.auto_review.constants import WHY_REVIEWER_FAILED
 from roost.auto_review.guard import AutoReviewGuard, ReviewSource, refused as review_refused
 from roost.computer_use.models import ActResolution
@@ -34,8 +36,10 @@ class GateChecks:
     def __init__(self, config: Config, *, standing: StandingGuard | None = None,
                  owner_words: OwnerWordsGuard | None = None, auto_review: AutoReviewGuard | None = None,
                  create_check: Model | None = None, routine_review: RoutineReviewGuard | None = None,
-                 owner_review: OwnerReviewGuard | None = None, send_check: SendCheckGuard | None = None) -> None:
+                 owner_review: OwnerReviewGuard | None = None, send_check: SendCheckGuard | None = None,
+                 agreed: AgreedGuard | None = None) -> None:
         self._config = config
+        self._agreed = agreed   # None: built on the first agreed_work verdict (agreed work, 2026-12-25)
         self._send_check = send_check   # None: built on the first send_check verdict (the Send check, 2026-12-21)
         self._owner_review = owner_review   # None: built on the first owner_chat_review verdict
         self._routine_review = routine_review   # None: built on the first routine_review verdict
@@ -47,7 +51,8 @@ class GateChecks:
     async def route(self, user_id: str, verdict: Verdict, name: str, arguments: Mapping[str, Any],
                     ctx: GateContext, *, act: ActResolution | None = None, review: ReviewSource | None = None,
                     owner: OwnerSource | None = None, routine: RoutineSource | None = None,
-                    owner_review: OwnerReviewSource | None = None, send: SendSource | None = None) -> Verdict:
+                    owner_review: OwnerReviewSource | None = None, send: SendSource | None = None,
+                    agreed: AgreedSource | None = None) -> Verdict:
         """Send a pure verdict to the guard its reason names; any other reason passes through."""
         if verdict.reason == "standing_ok":
             return await self._checked_standing(user_id, verdict, arguments, ctx, act)
@@ -63,9 +68,26 @@ class GateChecks:
             return await self._checked_routine(user_id, verdict, name, ctx, routine)
         if verdict.reason == "send_check":
             return await self._checked_send(user_id, verdict, ctx, send)
+        if verdict.reason == "agreed_work":
+            return await self._checked_agreed(user_id, verdict, ctx, agreed)
         if verdict.reason == "owner_chat_review":
             return await self._checked_owner_review(user_id, verdict, name, ctx, owner_review)
         return verdict
+
+    def _agreed_guard(self) -> AgreedGuard:
+        if self._agreed is None:
+            from roost.llm.registry import make_worker_model   # here: scripted mode never imports the SDK
+            self._agreed = AgreedGuard(make_worker_model(self._config))
+        return self._agreed
+
+    async def _checked_agreed(self, user_id: str, verdict: Verdict, ctx: GateContext,
+                              source: AgreedSource | None) -> Verdict:
+        """The bot's own model says you agreed to the job it saves; anything else is its proposal card."""
+        try:
+            return await self._agreed_guard().confirm(verdict, _scoped(ctx, user_id), source)
+        except Exception as exc:
+            logger.warning("The agreed check failed for user %s: %s", user_id, type(exc).__name__)
+            return agreed_unsure()
 
     def _send_guard(self) -> SendCheckGuard:
         if self._send_check is None:

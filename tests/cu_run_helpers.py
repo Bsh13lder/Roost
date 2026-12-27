@@ -80,11 +80,12 @@ class CuRig:
     async def announce(self, line: str) -> None:
         self.lines.append(line)
 
-    def computer(self, run_id: str = "run-1", *, cert: Any = None, files: Any = None) -> ComputerUse:
+    def computer(self, run_id: str = "run-1", *, cert: Any = None, files: Any = None,
+                 ears: Any = None) -> ComputerUse:
         return ComputerUse(CuRun(self.cfg, self.user_id, self.bot.id, self.thread_id, run_id, files=files),
                            desk=self.desk,
                            gate=self.gate, events=self.events, leases=self.leases, control=self.control,
-                           announce=self.announce, sleep=no_sleep, cert=cert)
+                           announce=self.announce, sleep=no_sleep, cert=cert, ears=ears)
 
     def tool_runner(self, *, cards: bool = True, mode: str = "ask", tainted: bool = True,
                     approval: bool = True, run_id: str = "run-1", user_started: bool = False,

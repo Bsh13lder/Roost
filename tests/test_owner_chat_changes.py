@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import pytest
 
+from roost.agreed.constants import AGREED_REASON
 from roost.approvals.models import ApprovalState, BotApproval
 from roost.config import load_config
 from roost.constants import MAX_TAINTED_CREATES_PER_RUN, NEW_BOT_APPROVAL_MODE
 from roost.db.connection import db_session, init_db
 from roost.events.hub import EventHub
 from roost.gateway.auth import register_user
-from roost.llm.types import ToolCallRequested, TurnDone
+from roost.llm.types import TextDelta, ToolCallRequested, TurnDone
 from roost.talk.gate import Gate, GateContext, judge
 from roost.talk.owner_chat import (
     OWNER_CHAT_DRAFT_TOOLS, OWNER_CHAT_FILE_TOOLS, OWNER_CHAT_MAIL_TOOLS, OWNER_CHAT_OWN_TOOLS, OWNER_CHAT_REASON, OWNER_CHAT_RECORD_TOOLS, OWNER_CHAT_TOOLS,
@@ -32,6 +33,14 @@ _ARGS = {
     "set_bot_model": {"bot": "Gela", "model": "claude-opus-5-5"},
     "create_routine": {"name": "x", "instructions": "y", "schedule": {"kind": "cron", "expr": "0 9 * * 1"}},
 }
+
+
+class _Fits:
+    """The checks' model: always "fits"."""
+
+    async def stream(self, request):
+        yield TextDelta("fits")
+        yield TurnDone("end_turn")
 
 
 def _ctx(mode: str = "auto_edit", **over: object) -> GateContext:
@@ -62,7 +71,9 @@ def test_the_owner_chat_tools_are_records_and_the_bots_own_things():
 
 def test_a_tainted_change_in_your_own_chat_just_runs():
     for name in sorted(OWNER_CHAT_TOOLS):
-        assert _pair(name, _ctx()) == ("do", OWNER_CHAT_REASON), name
+        # a routine's instructions are its permission later: they go to the agreed check (2026-12-25)
+        reason = AGREED_REASON if name == "create_routine" else OWNER_CHAT_REASON
+        assert _pair(name, _ctx()) == ("do", reason), name
 
 
 def test_outside_your_own_chat_it_keeps_d3s_refusal():
@@ -156,7 +167,8 @@ async def test_the_gela_case_deletes_the_task_with_no_card(cfg, user_id):
     assert await rig.store.list_open(user_id) == ()
 
 
-async def test_remember_and_create_routine_run_after_a_page_in_your_own_chat(cfg, user_id):
+async def test_remember_and_create_routine_run_after_a_page_in_your_own_chat(cfg, user_id, monkeypatch):
+    monkeypatch.setattr("roost.llm.registry.make_worker_model", lambda config: _Fits())
     rig = make_card_rig(cfg, team_model({"Gela": [
         [_page(), TurnDone("tool_use")], say("Read."),
         [_call("remember", **_ARGS["remember"]), TurnDone("tool_use")], say("Saved."),
@@ -169,7 +181,7 @@ async def test_remember_and_create_routine_run_after_a_page_in_your_own_chat(cfg
         await send(rig, user_id, bot.id, thread.id, text)
         await wait_idle(rig.runner)
     assert await _audit(cfg, user_id, "remember") == [("do", OWNER_CHAT_REASON)]
-    assert await _audit(cfg, user_id, "create_routine") == [("do", OWNER_CHAT_REASON)]
+    assert await _audit(cfg, user_id, "create_routine") == [("do", AGREED_REASON)]
     async with db_session(cfg) as db:
         memories = (await (await db.execute("SELECT COUNT(*) FROM memories WHERE user_id = ?", (user_id,)))
                     .fetchone())[0]

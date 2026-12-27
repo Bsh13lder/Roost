@@ -41,7 +41,7 @@ from roost.desk.control import ControlLock
 from roost.desk.stuck import Block
 from roost.events.hub import EventHub
 from roost.helpers.tools import HelperTools
-from roost.llm.registry import model_label, resolve_bot_model, resolve_call_model, resolve_routine_model
+from roost.llm.registry import CALL_EFFORT, model_label, resolve_bot_model, resolve_call_model, resolve_routine_model
 from roost.mac.models import FolderLine
 from roost.money.models import Project
 from roost.models_check.store import SeenModelStore
@@ -725,7 +725,8 @@ def _request_for(prepared: "_Prepared", tool_runner: ToolRunner, history: "_Hist
         return ModelRequest(
             system=system_for(prepared.system, prepared.screen_system, loaded),
             turns=request_turns(history.turns, added), tools=offered_specs(prepared.tools, loaded),
-            model=model_id, agent=bot.name, effort=bot.effort, images=pictures, privacy=scope,
+            model=model_id, agent=bot.name, effort=CALL_EFFORT if prepared.spoken else bot.effort, images=pictures,
+            privacy=scope,
         )
     return request
 

@@ -18,11 +18,11 @@ _BOT = Bot(id="b1", user_id="u1", name="Scout", job="browses", instructions="", 
            created_at="2026-10-22T00:00:00+00:00", updated_at="2026-10-22T00:00:00+00:00", computer="mac_brave")
 
 
-def test_linux_bots_get_eighteen_tools_mac_brave_none():
+def test_linux_bots_get_nineteen_tools_mac_brave_none():
     linux = replace(_BOT, computer="linux")
     # the full computer adds open_app, B1 the tab tools, fast pages read_text and read_pdf, use_saved_login,
-    # send_screenshot, use_vault_password, use_certificate, upload_picture and upload_file
-    assert cu_tools_for(linux) == frozenset(CU_TOOLS) and len(CU_TOOLS) == 18
+    # send_screenshot, use_vault_password, use_certificate, upload_picture, upload_file and hear_voice
+    assert cu_tools_for(linux) == frozenset(CU_TOOLS) and len(CU_TOOLS) == 19
     assert cu_tools_for(_BOT) == frozenset()
     assert frozenset(CU_TOOLS) <= run_tool_names(linux, team=True)
     assert not frozenset(CU_TOOLS) & run_tool_names(_BOT, team=True)
@@ -43,7 +43,7 @@ def test_the_kinds_are_read_and_act():
                      "list_tabs": "read", "switch_tab": "act", "close_tab": "act", "read_text": "read",
                      "read_pdf": "read", "use_saved_login": "act", "send_screenshot": "read",
                      "use_vault_password": "act", "use_certificate": "act", "upload_picture": "act",
-                     "upload_file": "act"}
+                     "upload_file": "act", "hear_voice": "read"}
     assert all(CATALOG[name].kind == kinds[name] for name in CU_TOOLS)
     assert {n for n, k in kinds.items() if k == "act"} == CU_ACT_TOOLS | CU_FREE_ACT_TOOLS
 

@@ -84,6 +84,9 @@ from datetime import datetime, timezone
 from types import MappingProxyType
 from typing import Any, Literal, Mapping
 
+from roost.agreed.check import AgreedFacts
+from roost.agreed.constants import AGREED_REASON, AGREED_TOOLS
+from roost.agreed.guard import AgreedGuard, AgreedSource
 from roost.approvals import topics
 from roost.approvals.models import FloorKind
 from roost.approvals.floor import hard_floor
@@ -325,7 +328,10 @@ def _checked_create(tool: ToolDef, name: str, arguments: Mapping[str, Any], ctx:
 def _owner_chat_change(tool: ToolDef, name: str, arguments: Mapping[str, Any], ctx: GateContext) -> Verdict:
     """Your own chat: the verdict of the same call in a clean run; its ``do`` says so (``owner_chat_change``)."""
     verdict = judge(tool, name, arguments, replace(ctx, tainted=False))
-    return Verdict("do", OWNER_CHAT_REASON) if verdict.decision == "do" else verdict
+    if verdict.decision != "do":
+        return verdict
+    agrees = name in AGREED_TOOLS and arguments.get("instructions") is not None   # work it does later by itself
+    return Verdict("do", AGREED_REASON if agrees else OWNER_CHAT_REASON)
 
 
 def _routine_review(tool: ToolDef, name: str, arguments: Mapping[str, Any], ctx: GateContext) -> Verdict:
@@ -350,12 +356,13 @@ class Gate:
                  standing: StandingGuard | None = None, owner_words: OwnerWordsGuard | None = None,
                  auto_review: AutoReviewGuard | None = None, create_check: Model | None = None,
                  routine_review: RoutineReviewGuard | None = None,
-                 owner_review: OwnerReviewGuard | None = None, send_check: SendCheckGuard | None = None) -> None:
+                 owner_review: OwnerReviewGuard | None = None, send_check: SendCheckGuard | None = None,
+                 agreed: AgreedGuard | None = None) -> None:
         self._config = config
         self._catalog = MappingProxyType(dict(catalog))
         self._checks = GateChecks(config, standing=standing, owner_words=owner_words, auto_review=auto_review,
                                   create_check=create_check, routine_review=routine_review,
-                                  owner_review=owner_review, send_check=send_check)
+                                  owner_review=owner_review, send_check=send_check, agreed=agreed)
 
     def owner_source(self, user_id: str, thread_id: str) -> OwnerSource:
         """The create check's source for one chat: your newest own, untainted messages, read only when it runs."""
@@ -364,11 +371,19 @@ class Gate:
             return await your_messages(self._config, user_id, thread_id, limit=CREATE_CHECK_MESSAGES)
         return read
 
+    def agreed_source(self, user_id: str, thread_id: str, bot_id: str, arguments: Mapping[str, Any]) -> AgreedSource:
+        """The agreed check's source for one call: your chat and the job it would save, read only when it runs."""
+        async def read() -> AgreedFacts:
+            from roost.agreed.source import agreed_facts   # here: the stores import the talk package
+            return await agreed_facts(self._config, user_id, thread_id, bot_id, arguments)
+        return read
+
     async def decide(
         self, user_id: str, bot_id: str, name: str, arguments: dict[str, Any], ctx: GateContext,
         act: ActResolution | None = None, review: ReviewSource | None = None, owner: OwnerSource | None = None,
         routine: RoutineSource | None = None, owner_review: OwnerReviewSource | None = None,
         hidden: HiddenSource | None = None, send: SendSource | None = None,
+        agreed: AgreedSource | None = None,
     ) -> Verdict:
         """Decide one call and write exactly one audit row. An error while
         judging refuses; an error writing the audit row propagates, so the
@@ -380,7 +395,8 @@ class Gate:
         ``owner_review``: where an ``owner_chat_review`` verdict reads your newest own messages and the card's step.
         ``hidden``: the run's private values; a ``do`` for a web search or page that carries one is checked again
         (``roost/privacy/exits.py``). ``None``: no check.
-        ``send``: where a ``send_check`` verdict reads your chat and the boxes (the Send check, 2026-12-21)."""
+        ``send``: where a ``send_check`` verdict reads your chat and the boxes (the Send check, 2026-12-21).
+        ``agreed``: where an ``agreed_work`` verdict reads your chat and the job a routine would save."""
         try:
             verdict = judge(self._catalog.get(name), name, arguments, ctx, act=act)
         except Exception:
@@ -388,7 +404,7 @@ class Gate:
             verdict = Verdict("never", "not_allowed", REFUSAL_TEXT)
         verdict = await _hidden_exit(verdict, name, arguments, ctx, hidden, owner)
         verdict = await self._checks.route(user_id, verdict, name, arguments, ctx, act=act, review=review,
-                                           owner=owner, routine=routine, owner_review=owner_review, send=send)
+                                           owner=owner, routine=routine, owner_review=owner_review, send=send, agreed=agreed)
         await self._record_audit(user_id, bot_id, name, verdict, arguments, ctx.tainted, act, why=verdict.why)
         return verdict
 

@@ -71,7 +71,7 @@ SUGGESTED_TURNS_KEPT: Final = 500              # your messages the finder alread
 LISTED_KINDS: Final = ("person", "business")   # what a user may list; "address" is found, never listed
 # Tool results that carry outside text (web pages, search results, a helper's report): never the user's own text, so
 # the local name model never reads them (listed names are still hidden there).
-WEB_RESULT_TOOLS: Final = frozenset({"web_search", "fetch_text", "open_page", "look", "read_text", "read_pdf",
+WEB_RESULT_TOOLS: Final = frozenset({"web_search", "fetch_text", "open_page", "look", "read_text", "read_pdf", "hear_voice",
                                      "list_tabs", "send_helpers"})
 UNTRUSTED_PAGE_OPEN: Final = "<untrusted_page"
 UNTRUSTED_PAGE_CLOSE: Final = "</untrusted_page>"

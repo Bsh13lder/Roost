@@ -23,6 +23,7 @@ from roost.constants import MESSAGE_ID_MAX
 from roost.gateway.deps import CurrentUser, RequireOrigin
 from roost.gateway.routes.voice import WAV, no_store, speak_cached, voice_call
 from roost.voice.constants import VOICE_CALL_EXPIRES_S, VOICE_LINE_CACHE_KEY, VOICE_LINES, VOICE_WARM_KEEP_S
+from roost.voice.speak_ahead import live_key
 
 logger = logging.getLogger(__name__)
 voice_live_router = APIRouter(tags=["voice"])
@@ -117,7 +118,7 @@ async def live_speech_plan(thread_id: str, message_id: str, request: Request, us
 async def live_speech_part(thread_id: str, message_id: str, part: int, request: Request, user: CurrentUser) -> Response:
     track = await _live_track(request, user.id, thread_id, message_id)
     made_in = track.part_voice(part)    # the voice this part was spoken in, even if the bot's voice changed since (§4)
-    audio = None if made_in is None else request.app.state.voice_cache.get((message_id, part, *made_in))
+    audio = None if made_in is None else request.app.state.voice_cache.get(live_key(message_id, part, *made_in))
     if audio is None or not 0 <= part < track.parts_ready:
         raise HTTPException(status_code=404, detail=_NOT_READY)
     return Response(content=audio, media_type=WAV, headers=no_store())

@@ -74,7 +74,7 @@ def test_every_bot_gets_the_whole_catalog_except_the_main_bots_tools():
     screen = {"look", "wait_ready", "scroll", "click", "type", "press_key",   # C3: Linux-computer bots only
               "open_app",                                                     # the full computer: the same
               "list_tabs", "switch_tab", "close_tab",                         # B1 tabs: the same
-              "read_text", "read_pdf",                                        # fast pages: the same
+              "read_text", "read_pdf", "hear_voice",                                       # fast pages: the same
               "use_saved_login",                                              # saved logins: the same
               "use_vault_password",                                           # Vault: passwords: the same
               "use_certificate",                                              # Vault: certificates: the same

@@ -1,9 +1,10 @@
 """Speak-ahead (docs/plans/2026-10-30-roost-voice.md §3, contract B): while a thread is in a call, a reply is spoken
 as it streams. ``SpeakAhead.listen`` is an ``EventHub`` listener (quick, publishes nothing itself): a bot's
 placeholder ``message`` frame in a call thread opens a ``ReplyTrack``; each ``text_delta`` adds to its text and
-wakes one worker task per reply, which cuts the text with ``call_parts``, speaks every new part under the user's
-speak lock into the speech cache (the same key the ``/speech`` route uses) and publishes a live-only
-``speech_ready`` frame; ``message_done`` lets the open tail be spoken and ends with ``done: true``. An interrupt
+wakes one worker task per reply, which cuts the text with ``call_parts``, speaks every new sentence under the
+user's speak lock and, for each piece of sound as it is made (faster calls F1), keeps it in the speech cache under
+the call's own key (``live_key``) and publishes a live-only ``speech_ready`` frame. A frame's ``part`` counts pieces
+of sound, not sentences; ``message_done`` lets the open tail be spoken and ends with ``done: true``. An interrupt
 stops the rest. Tracks are frozen and replaced; they are dropped on call end or after ``VOICE_TRACK_KEEP_S``."""
 
 from __future__ import annotations
@@ -12,25 +13,33 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
+from contextlib import aclosing
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Mapping, Protocol
 
 from roost.voice.calls import CallRegistry
 from roost.voice.client import Voice, VoiceFailed, VoiceUnavailable
-from roost.voice.constants import VOICE_LIVE_TYPE, VOICE_TRACK_KEEP_S, VoiceSettings
+from roost.voice.constants import VOICE_LIVE_CACHE_PREFIX, VOICE_LIVE_TYPE, VOICE_TRACK_KEEP_S, VoiceSettings
 from roost.voice.sentences import call_parts
 from roost.voice.settings import voice_from_dict
-from roost.voice.spoken import SpeechCache
+from roost.voice.spoken import CacheKey, SpeechCache
 from roost.voice.tasks import TrackedTasks
 from roost.voice.wav import WavError
 
 logger = logging.getLogger(__name__)
+timing = logging.getLogger("roost.voice.timing")   # times only, never words
+timing.setLevel(logging.INFO)
 
 _BOT_ROLE = "bot"
 _TEXT_KIND = "text"
 _PLACEHOLDER_SEQ = 0
 _NO_PART = -1   # the done frame's part when no part was made
+
+
+def live_key(message_id: str, part: int, speaker: str, tone: str) -> CacheKey:
+    """A call's piece in the cache; Read aloud cuts the same message elsewhere, so the two never share a key."""
+    return (f"{VOICE_LIVE_CACHE_PREFIX}{message_id}", part, speaker, tone)
 
 
 class _Publisher(Protocol):
@@ -49,7 +58,9 @@ class ReplyTrack:
     user_id: str
     opened_at: float
     text: str = ""
-    parts_ready: int = 0
+    words_at: float | None = None    # when the reply's first words came
+    said: int = 0                # how many of the text's parts were spoken whole
+    parts_ready: int = 0         # the pieces of sound made
     streamed: bool = False       # message_done seen: the text is complete
     done: bool = False           # nothing more will be spoken (every part made, interrupted, or failed)
     interrupted: bool = False
@@ -119,7 +130,8 @@ class SpeakAhead:
         track = self._tracks.get(str(frame.get("message_id")))
         if track is None or track.done:
             return
-        self._put(replace(track, text=track.text + str(frame.get("delta") or "")))
+        self._put(replace(track, text=track.text + str(frame.get("delta") or ""),
+                          words_at=self._clock() if track.words_at is None else track.words_at))
         self._wake(track.message_id)
 
     def _on_done(self, frame: dict[str, Any]) -> None:
@@ -177,8 +189,8 @@ class SpeakAhead:
                     if track is None:
                         return
                 parts = call_parts(track.text, track.streamed)
-                if len(parts) > track.parts_ready:
-                    if not await self._speak_part(track, parts[track.parts_ready]):
+                if len(parts) > track.said:
+                    if not await self._speak_part(track, parts[track.said]):
                         return
                     continue
                 if track.streamed:
@@ -199,23 +211,40 @@ class SpeakAhead:
         return self._tracks.get(track.message_id)
 
     async def _speak_part(self, track: ReplyTrack, words: str) -> bool:
-        """Speak one part into the cache and say it is ready; False when the voice failed (the track ends)."""
+        """Speak one part, each piece of its sound ready as soon as it is made; False when the voice failed or the
+        reply was cut off (leaving the loop closes the voice's stream, so the Mac stops making it)."""
         voice = track.voice
         assert voice is not None
         try:
-            async with self._lock_for(track.user_id):
-                audio = await self._voice.speak(words, voice.speaker, voice.tone)
+            async with (self._lock_for(track.user_id),
+                        aclosing(self._voice.speak_pieces(words, voice.speaker, voice.tone)) as pieces):
+                async for audio in pieces:
+                    if not await self._keep_piece(track.message_id, audio, voice):
+                        return False
         except (VoiceUnavailable, VoiceFailed, WavError) as exc:
             logger.warning("speak-ahead stopped for a reply: %s", type(exc).__name__)
             await self._finish(track)
             return False
         current = self._tracks.get(track.message_id)
         if current is None or current.done:
-            return False   # interrupted, or the call ended, while this part was being made
-        self._cache.put((track.message_id, track.parts_ready, voice.speaker, voice.tone), audio)
-        self._put(replace(current, parts_ready=track.parts_ready + 1,
+            return False
+        self._put(replace(current, said=current.said + 1))
+        return True
+
+    async def _keep_piece(self, message_id: str, audio: bytes, voice: VoiceSettings) -> bool:
+        """One piece into the cache, and its frame; False once the reply was interrupted or the call ended."""
+        current = self._tracks.get(message_id)
+        if current is None or current.done:
+            return False
+        part = current.parts_ready
+        if part == 0:
+            opened, words_at = current.opened_at, current.words_at
+            timing.info("voice: a call's reply: first words after %.1f s, first sound after %.1f s",
+                        (words_at if words_at is not None else opened) - opened, self._clock() - opened)
+        self._cache.put(live_key(message_id, part, voice.speaker, voice.tone), audio)
+        self._put(replace(current, parts_ready=part + 1,
                           part_voices=(*current.part_voices, (voice.speaker, voice.tone))))
-        await self._publish(track, track.parts_ready, done=False)
+        await self._publish(current, part, done=False)
         return True
 
     async def _finish(self, track: ReplyTrack) -> None:

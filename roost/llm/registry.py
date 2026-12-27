@@ -40,6 +40,8 @@ DEFAULT_BOT_MODEL = SONNET.id
 WORKER = HAIKU.id
 # A voice call's turns run on Haiku unless the bot has a pickable model of its own (fast first words).
 CALL_MODEL = HAIKU.id
+# A call's turn thinks less, whatever the bot's effort in the chat (faster calls F3, 2026-12-25).
+CALL_EFFORT = "low"
 HELPER_MODELS = {"haiku": HAIKU.id, "sonnet": SONNET.id}
 DEFAULT_HELPER_MODEL = "haiku"
 EFFORTS = ("low", "medium", "high", "max")

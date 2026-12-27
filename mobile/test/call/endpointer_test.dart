@@ -55,6 +55,33 @@ void main() {
     expect(ms, lessThan(1200 + endpointerPreRollMs + endpointerEndSilenceMs + 200));
   });
 
+  test('a pause gives what was said so far once, and says when it was not the end', () {
+    final e = Endpointer();
+    expect(feedAll(e, [quiet(1000), tone(800), quiet(200)]), isEmpty);
+    expect(e.takePause(), isNull, reason: 'too short to be a pause');
+    feedAll(e, [quiet(200)]);
+    final first = e.takePause()!;
+    expect(first.pcm.length ~/ 32, greaterThanOrEqualTo(800));
+    expect(e.takePause(), isNull, reason: 'once per pause');
+    expect(e.holds(first.id), isTrue);
+    feedAll(e, [tone(300)]);
+    expect(e.holds(first.id), isFalse, reason: 'you talked on');
+    feedAll(e, [quiet(400)]);
+    final second = e.takePause()!;
+    expect(second.id, isNot(first.id));
+    final done = feedAll(e, [quiet(500)]);
+    expect(done, hasLength(1));
+    expect(e.holds(second.id), isTrue, reason: 'the pause was the end');
+    e.reset();
+    expect(e.holds(second.id), isFalse);
+  });
+
+  test('a cough is never handed over early', () {
+    final e = Endpointer();
+    feedAll(e, [quiet(1000), tone(200), quiet(400)]);
+    expect(e.takePause(), isNull);
+  });
+
   test('silence and a short click are never sent', () {
     final e = Endpointer();
     expect(feedAll(e, [quiet(3000)]), isEmpty);

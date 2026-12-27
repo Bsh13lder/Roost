@@ -68,12 +68,12 @@ TOOL_GROUPS: Final[Mapping[str, ToolGroup]] = {
     # A routine's own run starts with this group (run_groups.py); no words load it, since the tool refuses elsewhere.
     ROUTINE_RUN_GROUP: ToolGroup(frozenset({"finish_routine"}), r"(?!)"),
     COMPUTER_GROUP: ToolGroup(frozenset({
-        "look", "click", "type", "press_key", "scroll", "wait_ready", "read_text", "read_pdf", "list_tabs",
+        "look", "click", "type", "press_key", "scroll", "wait_ready", "read_text", "read_pdf", "hear_voice", "list_tabs",
         "switch_tab", "close_tab", "open_app", "use_saved_login", "use_vault_password", "use_certificate",
         "ask_secret_field", "upload_picture", "upload_file",
         "request_sign_in", "send_screenshot", "install_app", "remove_app", "list_apps",
     }), r"https?://|www\.|\.(?:com|es|net|org|io)\b|\b(?:sites?|website|web ?page|page|browser|click|tab|"
-        r"sign ?in|log ?in|login|sign ?up|screen|screenshot|upload|portfolio|form|buy|book|order|apply|proposal|upwork|whatsapp|"
+        r"sign ?in|log ?in|login|sign ?up|screen|screenshot|upload|portfolio|form|buy|book|order|apply|proposal|upwork|whatsapp|voice (?:messages?|notes?)|audios?|"
         r"gmail|install|app\b|apps\b|p[aá]gina|navegador|inicia|entra|certifica(?:te|do)s?|cl@ve)"),
     "mac": ToolGroup(frozenset({
         "mac_find", "mac_read", "mac_write_new", "mac_save_file", "mac_edit", "mac_rename", "mac_trash",
@@ -83,7 +83,7 @@ TOOL_GROUPS: Final[Mapping[str, ToolGroup]] = {
         "run_program", "write_file", "read_file", "list_files", "start_job", "job_status", "stop_job",
         "connect_claude_code", "claude_code", "claude_code_status", "sign_out_claude_code",   # the Technician
     }), r"\b(?:program|script|code|python|csv|calculat|workspace|programa|software|build|server|npm|node|pip|"
-        r"install|test|app\b|apps\b|website|api\b|git\b|claude|technician)"),
+        r"install|test|app\b|apps\b|website|api\b|git\b|claude|technician|pdf|docx|xlsx|excel|word (?:doc|file))"),
     # Google mail and Drive (one group for both: the mac group's words already claim "drive" for Proton).
     "google": ToolGroup(frozenset({
         "mail_search", "mail_read", "mail_attachment", "mail_label", "mail_archive", "mail_mark", "mail_trash",

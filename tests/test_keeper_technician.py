@@ -187,7 +187,7 @@ async def test_an_unclear_volume_answer_still_reaps_the_coder(config):
 async def test_a_technician_box_is_run_with_the_claude_volume(config):
     plain = _build_run_argv(config, _BOT)
     boxed = _build_run_argv(config, _BOT, claude_volume=True)
-    assert "app.roost.spec=8" in plain and "app.roost.spec=8" in boxed
+    assert "app.roost.spec=9" in plain and "app.roost.spec=9" in boxed
     assert "--mount" in plain and f"type=volume,src={_VOLUME},dst=/claude" not in plain
     assert boxed[-3:] == [*volume_mount_argv(_BOT), "roost-workspace:dev"]
     assert [*boxed[:-3], boxed[-1]] == plain       # the mount is the only difference
@@ -247,7 +247,7 @@ async def test_an_outdated_technician_box_is_made_again_with_the_volume(config):
     await manager.start(_BOT)
     assert docker.calls[0] == ["docker", "rm", "-f", _C]
     run = next(call for call in docker.calls if call[:2] == ["docker", "run"])
-    assert "app.roost.spec=8" in run and run[-3:-1] == volume_mount_argv(_BOT)
+    assert "app.roost.spec=9" in run and run[-3:-1] == volume_mount_argv(_BOT)
     assert not any(call[:3] == ["docker", "volume", "rm"] for call in docker.calls)
 
 
