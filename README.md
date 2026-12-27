@@ -42,6 +42,8 @@ Things you might say on a normal day:
 - "Tidy my *Scans* folder: rename the photos by date. Show me a plan first."
 - "Write a Python tool that turns this CSV into a monthly summary, test it, and send me the result."
 - "Read my WhatsApp Web chat with the landlord and draft a reply. Don't send it."
+- "Listen to the last voice message from the plumber and tell me what it says."
+- "Make a one-page PDF of these notes and send it to me."
 - "Sign in to the tax office with my certificate and download last year's statement."
 
 The bot answers in words, shows each step it takes ("Opened the shop · Added a task"), and any step that needs your
@@ -242,7 +244,8 @@ with Claude, so the text a bot works with goes to the model, and Roost works har
   messages.
 - **Fresh start** in a chat's menu: earlier web pages stop reaching the next runs.
 - **Voice stays home.** Speech is heard and spoken by models running on your Mac. The hints that help it hear your
-  bots' and sites' names never include an address or a number.
+  bots' and sites' names never include an address or a number. When a bot listens to a voice message, the sound is not
+  kept and never leaves your Mac; its words go to the model as text, like a page's.
 
 ### What stays on your Mac, sealed
 
@@ -302,10 +305,23 @@ make claude-login    # signs the gateway in to your Claude subscription, once
 Open <http://127.0.0.1:18800> and create your account. The first account is the only one this install has.
 
 Day to day: `make logs`, `make rebuild` after changing gateway code, `make down` / `make up`, `make claude-status`.
-Voice is optional: `make voice-install` puts the speech models on the Mac. For the phone, see
+Voice is optional: `make voice-install` puts the speech models on the Mac, and `make voice-georgian` adds Georgian
+voice messages (about 3 GB). For the phone, see
 [`docs/plans/2026-12-11-roost-phone-relay.md`](docs/plans/2026-12-11-roost-phone-relay.md) (the private road,
 `make door-install`), [`docs/plans/2026-10-23-roost-app-restructure.md`](docs/plans/2026-10-23-roost-app-restructure.md)
 (Tailscale) and [`mobile/`](mobile/).
+
+### Updating
+
+```bash
+git pull
+make workspace-image   # when the release notes ask for it (beta.8 does)
+make deploy
+make voice-update      # only if you use voice
+```
+
+Your data in `~/Roost` stays where it is. Read the [release notes](https://github.com/Bsh13lder/Roost/releases) first:
+they say when a version needs an extra step, such as coming from beta.6 or older.
 
 ## How it works
 
@@ -339,6 +355,8 @@ Over 10,000 Python tests, plus the web, phone and end-to-end suites, run without
 - **One account per install.** Your time zone is detected from your browser and can be changed in Settings.
 - The phone app is Android only, and is installed from your own Mac.
 - Bot computers are containers on your Mac, not separate machines.
+- Bots can listen to voice messages, but they can't answer calls on WhatsApp or other sites. Listening is new in beta.8,
+  and numbers and dates in Georgian are often misheard.
 - It is a beta: back up `~/Roost/data`.
 
 ## Roadmap
